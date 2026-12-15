@@ -265,3 +265,19 @@
   .nf-dl-poster { width: 64px; }
   .nf-dl-pill { bottom: 14px; }
 }
+
+/* ---------- Instant-feel loading ---------- */
+/* grey tile behind every poster, so a picture that is still arriving never looks like an empty gap */
+.cs-card-poster:not(.cs-skeleton-poster) { background: #262626; }
+@keyframes nf-shimmer { to { background-position: -200% 0; } }
+.nf-skel { display: block; background: linear-gradient(90deg, #222 25%, #2f2f2f 37%, #222 63%); background-size: 200% 100%; animation: nf-shimmer 1.4s ease infinite; }
+.nf-skel-title { display: inline-block; width: clamp(110px, 14vw, 190px); height: 1em; border-radius: 3px; vertical-align: middle; }
+.nf-skel-row { pointer-events: none; }
+.nf-skel-row .cs-carousel-track { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .nf-skel { animation: none; } }
+
+/* ---------- Footer credit ---------- */
+.nf-credit { margin: 14px 0 0; font-size: 13px; line-height: 1.6; color: #808080; }
+.nf-credit p { margin: 0 0 4px; }
+.nf-credit a, .nf-credit a:visited { color: #fff; font-weight: 600; text-decoration: none; }
+.nf-credit a:hover { text-decoration: underline; }
