@@ -300,6 +300,17 @@ function initFooter() {
   }
 }
 
+// Credit line under the copyright on every page. Added straight away, not after the settings load.
+function initFooterCredit() {
+  const host = document.querySelector('.cs-footer-bottom') || document.querySelector('.cs-footer');
+  if (!host || host.querySelector('.nf-credit')) return;
+  const credit = document.createElement('div');
+  credit.className = 'nf-credit';
+  credit.innerHTML = '<p>Made with <span role="img" aria-label="love">\u2764\uFE0F</span> for great entertainment</p>' +
+    '<p>Built and powered by <a href="https://hemsdigital.com.ng" target="_blank" rel="noopener">Hems Digital</a></p>';
+  host.appendChild(credit);
+}
+
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
   return String(str)
@@ -323,6 +334,7 @@ function formatRating(rating) {
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
+document.addEventListener('DOMContentLoaded', initFooterCredit);
 
 
 function initSocialLinks() {
