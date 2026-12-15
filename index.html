@@ -31,6 +31,8 @@
   <link rel="stylesheet" href="css/styles.css?v=p2" />
   <link rel="stylesheet" href="css/responsive.css?v=p2" />
   <link rel="stylesheet" href="css/netflix.css?v=p2" />
+  <!-- Start fetching the home page movies while the page is still loading -->
+  <link rel="preload" href="/api/catalog?endpoint=homepage" as="fetch" crossorigin="anonymous" />
 </head>
 <body>
   <nav class="cs-nav" id="navbar">
@@ -63,8 +65,13 @@
   </nav>
 
   <main class="cs-main" id="main-content">
-    <div id="hero-container"></div>
-    <div id="sections-container"></div>
+    <!-- Placeholder hero and rows live in the HTML so something is on screen at first paint; home.js swaps in the movies. -->
+    <div id="hero-container"><div class="cs-hero cs-skeleton" aria-hidden="true"><div class="cs-hero-backdrop cs-skeleton-backdrop"></div><div class="cs-hero-gradient"></div></div></div>
+    <div id="sections-container">
+      <section class="cs-carousel-section nf-skel-row" aria-hidden="true"><div class="cs-section-header"><h2 class="cs-section-title"><span class="nf-skel nf-skel-title"></span></h2></div><div class="cs-carousel"><div class="cs-carousel-track"><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div></div></div></section>
+      <section class="cs-carousel-section nf-skel-row" aria-hidden="true"><div class="cs-section-header"><h2 class="cs-section-title"><span class="nf-skel nf-skel-title"></span></h2></div><div class="cs-carousel"><div class="cs-carousel-track"><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div></div></div></section>
+      <section class="cs-carousel-section nf-skel-row" aria-hidden="true"><div class="cs-section-header"><h2 class="cs-section-title"><span class="nf-skel nf-skel-title"></span></h2></div><div class="cs-carousel"><div class="cs-carousel-track"><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div><div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div></div></div></section>
+    </div>
   </main>
 
   <footer class="cs-footer" id="footer">

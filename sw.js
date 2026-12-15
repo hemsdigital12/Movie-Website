@@ -1,9 +1,11 @@
 /* Hemora service worker: instant page loads, offline shell, and offline movie playback. */
 importScripts('/js/offline-db.js');
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL_CACHE = 'hemora-shell-' + VERSION;
 const LIB_CACHE = 'hemora-libs-v1';
+const IMG_CACHE = 'hemora-img-v1';
+const IMG_MAX = 300;     // posters/backdrops kept on the device; oldest are dropped first
 const PAGES = ['/index.html', '/details.html', '/search.html', '/watch.html', '/watchlist.html', '/downloads.html', '/offline.html'];
 const LIB_HOSTS = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const WINDOW = 16 * 1024 * 1024;   // most of a video we hand back per request
@@ -44,7 +46,7 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    const keep = new Set([SHELL_CACHE, LIB_CACHE]);
+    const keep = new Set([SHELL_CACHE, LIB_CACHE, IMG_CACHE]);
     for (const name of await caches.keys()) if (!keep.has(name)) await caches.delete(name);
     await self.clients.claim();
   })());
@@ -70,6 +72,34 @@ async function cacheFirst(request, cacheName) {
   const res = await fetch(request);
   if (res.ok) cache.put(request, res.clone());
   return res;
+}
+
+// Posters and backdrops: once seen, they show instantly next time. Picture hosts that do not
+// allow us to keep a copy are remembered, so they only cost one extra try.
+const noCorsHosts = new Set();
+
+async function trimImages(cache) {
+  const keys = await cache.keys();
+  if (keys.length > IMG_MAX) await Promise.all(keys.slice(0, keys.length - IMG_MAX).map(key => cache.delete(key)));
+}
+
+async function imageFirst(request) {
+  const cache = await caches.open(IMG_CACHE);
+  const hit = await cache.match(request.url);
+  if (hit) return hit;
+  const host = new URL(request.url).hostname;
+  if (!noCorsHosts.has(host)) {
+    try {
+      const res = await fetch(request.url, { mode: 'cors', credentials: 'omit' });
+      if (res.ok) {
+        cache.put(request.url, res.clone()).then(() => trimImages(cache)).catch(() => {});
+        return res;
+      }
+    } catch {
+      noCorsHosts.add(host);
+    }
+  }
+  return fetch(request);
 }
 
 async function serveOffline(request, id) {
@@ -127,6 +157,9 @@ self.addEventListener('fetch', event => {
 
   if (url.origin !== self.location.origin) {
     if (LIB_HOSTS.includes(url.hostname)) event.respondWith(cacheFirst(request, LIB_CACHE).catch(() => Response.error()));
+    else if (request.method === 'GET' && request.destination === 'image' && /^https?:$/.test(url.protocol)) {
+      event.respondWith(imageFirst(request).catch(() => Response.error()));
+    }
     return;
   }
   if (url.pathname.startsWith('/api/')) return;

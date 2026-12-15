@@ -27,11 +27,14 @@ function movieCard(item, options) {
 
   const href = `details.html?id=${encodeURIComponent(subjectId || detailPath)}`;
   const badge = isSeries ? '<span class="cs-badge cs-badge-series">Series</span>' : '<span class="cs-badge cs-badge-movie">Movie</span>';
+  // Posters in the first rows load straight away; the rest wait until you scroll near them.
+  const loading = options.eager ? 'eager' : 'lazy';
+  const priority = options.priority ? ' fetchpriority="high"' : '';
 
   return `
     <a href="${href}" class="cs-movie-card" data-subject-id="${escapeHtml(String(subjectId || ''))}" data-detail-path="${escapeHtml(String(detailPath || ''))}">
       <div class="cs-card-poster">
-        <img src="${escapeHtml(utils.imageUrl(poster, fallback))}" alt="${escapeHtml(title)}" loading="lazy" onerror="this.src='${fallback || utils.placeholderImage()}'" />
+        <img src="${escapeHtml(utils.imageUrl(poster, fallback))}" alt="${escapeHtml(title)}" loading="${loading}" decoding="async"${priority} onerror="this.src='${fallback || utils.placeholderImage()}'" />
         <div class="cs-card-overlay">
           <div class="cs-card-play"><i class="fas fa-play"></i></div>
         </div>
@@ -52,7 +55,10 @@ function movieCard(item, options) {
 function carouselSection(title, items, options) {
   options = options || {};
   if (!items || items.length === 0) return '';
-  const cardsHtml = items.map(item => movieCard(item, options)).join('');
+  const cardsHtml = items.map((item, index) => movieCard(item, Object.assign({}, options, {
+    eager: !!options.eagerCount && index < options.eagerCount,
+    priority: !!options.priority && index < 4
+  }))).join('');
   const sectionId = options.id || 'carousel-' + Math.random().toString(36).substring(2, 9);
   return `
     <section class="cs-carousel-section" data-section="${escapeHtml(title)}">
@@ -84,9 +90,12 @@ function heroCarousel(items, options) {
     const detailPath = utils.getDetailPath(item);
     const href = `details.html?id=${encodeURIComponent(subjectId || detailPath)}`;
     const activeClass = index === 0 ? 'active' : '';
+    const bgUrl = escapeHtml(utils.imageUrl(backdrop, poster || ''));
+    // Only the first slide's picture loads now; the others load just before they are shown.
+    const bgAttr = index === 0 ? `style="background-image: url('${bgUrl}')"` : `data-bg="${bgUrl}"`;
     return `
       <div class="cs-hero-slide ${activeClass}" data-index="${index}">
-        <div class="cs-hero-backdrop" style="background-image: url('${escapeHtml(utils.imageUrl(backdrop, poster || ''))}')"></div>
+        <div class="cs-hero-backdrop" ${bgAttr}></div>
         <div class="cs-hero-gradient"></div>
         <div class="cs-hero-content">
           <h1 class="cs-hero-title">${escapeHtml(title)}</h1>
@@ -121,6 +130,15 @@ function skeletonCard() {
       </div>
     </div>
   `;
+}
+
+// Placeholder rows shaped like the real ones (same markup as the ones built into index.html).
+function skeletonRows(rows, cards) {
+  rows = rows || 3;
+  cards = cards || 8;
+  const card = '<div class="cs-movie-card cs-skeleton"><div class="cs-card-poster cs-skeleton-poster"></div></div>';
+  const row = `<section class="cs-carousel-section nf-skel-row" aria-hidden="true"><div class="cs-section-header"><h2 class="cs-section-title"><span class="nf-skel nf-skel-title"></span></h2></div><div class="cs-carousel"><div class="cs-carousel-track">${card.repeat(cards)}</div></div></section>`;
+  return row.repeat(rows);
 }
 
 function skeletonHero() {
@@ -279,6 +297,7 @@ window.CineMind.components = {
   carouselSection,
   heroCarousel,
   skeletonCard,
+  skeletonRows,
   skeletonHero,
   toast,
   chooseQuality,

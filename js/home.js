@@ -3,53 +3,84 @@ var utils = window.CineMind && window.CineMind.utils;
 var components = window.CineMind && window.CineMind.components;
 var cfg = window.CineMind && window.CineMind.config;
 
-async function initHome() {
-  // Ask for the movies straight away; the settings file loads alongside, not before.
-  const homepageRequest = api.getHomepage();
-  homepageRequest.catch(() => {});
-  await cfg.loadConfig();
+var heroTimer = null;
 
+function hasHomeContent(data) {
+  if (!data) return false;
+  const hot = data.hotMoviesSeries || {};
+  return !!((hot.movie && hot.movie.length) || (hot.series && hot.series.length) ||
+    (data.trending && data.trending.subjectList && data.trending.subjectList.length) ||
+    (data.homeList && data.homeList.length) || (data.topPickList && data.topPickList.length) ||
+    (data.operatingList && data.operatingList.length));
+}
+
+async function initHome() {
   const heroContainer = document.getElementById('hero-container');
   const sectionsContainer = document.getElementById('sections-container');
   if (!heroContainer || !sectionsContainer) return;
 
-  heroContainer.innerHTML = components.skeletonHero();
-  sectionsContainer.innerHTML = components.skeletonCard().repeat(6);
+  // The settings file loads alongside; drawing the page never waits for it.
+  const configReady = Promise.resolve(cfg.loadConfig()).catch(() => {});
 
+  // The page already ships with placeholder rows. Only draw them again after an error/retry.
+  if (!sectionsContainer.querySelector('.cs-skeleton')) {
+    heroContainer.innerHTML = components.skeletonHero();
+    sectionsContainer.innerHTML = components.skeletonRows();
+  }
+
+  let rendered = false;
   try {
-    // Render from the homepage response first. Only request separate feeds
-    // when the homepage payload does not contain them.
-    const homepageResponse = await homepageRequest;
+    // Cached movies come back at once (and refresh quietly in the background).
+    const homepageResponse = await api.getHomepage();
     const homepageData = homepageResponse?.data || {};
+
+    // Draw what we have right away; fill in any missing rows afterwards.
+    if (hasHomeContent(homepageData)) {
+      renderHomepage(homepageData);
+      rendered = true;
+    }
+
     const needsHot = !homepageData.hotMoviesSeries?.movie?.length || !homepageData.hotMoviesSeries?.series?.length;
     const needsTrending = !homepageData.trending?.subjectList?.length;
 
-    const [hotResult, trendingResult] = await Promise.all([
-      needsHot ? api.getHotMoviesSeries().catch(() => ({ data: {} })) : Promise.resolve({ data: {} }),
-      needsTrending ? api.getTrending(0, 18).catch(() => ({ data: {} })) : Promise.resolve({ data: {} })
-    ]);
+    if (needsHot || needsTrending) {
+      await configReady;
+      const [hotResult, trendingResult] = await Promise.all([
+        needsHot ? api.getHotMoviesSeries().catch(() => ({ data: {} })) : Promise.resolve({ data: {} }),
+        needsTrending ? api.getTrending(0, 18).catch(() => ({ data: {} })) : Promise.resolve({ data: {} })
+      ]);
 
-    const hotData = hotResult?.data || {};
-    const trendingData = trendingResult?.data || {};
-    const mergedData = {
-      ...homepageData,
-      hotMoviesSeries: {
-        movie: homepageData.hotMoviesSeries?.movie?.length ? homepageData.hotMoviesSeries.movie : (hotData.movie || []),
-        series: homepageData.hotMoviesSeries?.series?.length ? homepageData.hotMoviesSeries.series : (hotData.tv || hotData.series || [])
-      },
-      trending: {
-        subjectList: homepageData.trending?.subjectList?.length ? homepageData.trending.subjectList : (trendingData.subjectList || [])
+      const hotData = hotResult?.data || {};
+      const trendingData = trendingResult?.data || {};
+      const mergedData = {
+        ...homepageData,
+        hotMoviesSeries: {
+          movie: homepageData.hotMoviesSeries?.movie?.length ? homepageData.hotMoviesSeries.movie : (hotData.movie || []),
+          series: homepageData.hotMoviesSeries?.series?.length ? homepageData.hotMoviesSeries.series : (hotData.tv || hotData.series || [])
+        },
+        trending: {
+          subjectList: homepageData.trending?.subjectList?.length ? homepageData.trending.subjectList : (trendingData.subjectList || [])
+        }
+      };
+
+      const gotMore = mergedData.hotMoviesSeries.movie.length !== (homepageData.hotMoviesSeries?.movie?.length || 0) ||
+        mergedData.hotMoviesSeries.series.length !== (homepageData.hotMoviesSeries?.series?.length || 0) ||
+        mergedData.trending.subjectList.length !== (homepageData.trending?.subjectList?.length || 0);
+      if (hasHomeContent(mergedData) && (!rendered || gotMore)) {
+        renderHomepage(mergedData);
+        rendered = true;
       }
-    };
+    }
 
-    if (!mergedData.hotMoviesSeries.movie.length && !mergedData.hotMoviesSeries.series.length && !mergedData.trending.subjectList.length && !mergedData.homeList?.length && !mergedData.topPickList?.length) {
+    if (!rendered) {
       throw new Error('No movie data is available right now. Please try again later.');
     }
-    renderHomepage(mergedData);
   } catch (err) {
     console.error('Homepage error:', err);
-    heroContainer.innerHTML = components.errorState(err.message, initHome);
-    sectionsContainer.innerHTML = '';
+    if (!rendered) {
+      heroContainer.innerHTML = components.errorState(err.message, initHome);
+      sectionsContainer.innerHTML = '';
+    }
   }
 }
 
@@ -58,6 +89,7 @@ function renderHomepage(data) {
   const sectionsContainer = document.getElementById('sections-container');
   if (!heroContainer || !sectionsContainer) return;
 
+  clearInterval(heroTimer);
   heroContainer.innerHTML = '';
   sectionsContainer.innerHTML = '';
 
@@ -75,51 +107,62 @@ function renderHomepage(data) {
       : []);
 
   if (bannerItems.length > 0) {
+    // Start fetching the first big picture before the page is even built.
+    const firstBackdrop = utils.getBackdrop(bannerItems[0]) || utils.getPoster(bannerItems[0]);
+    if (firstBackdrop) { const img = new Image(); img.decoding = 'async'; img.src = utils.imageUrl(firstBackdrop, ''); }
     heroContainer.innerHTML = components.heroCarousel(bannerItems);
     initHeroCarousel();
   }
 
-  if (hotMoviesSeries && hotMoviesSeries.movie && hotMoviesSeries.movie.length > 0) {
-    sectionsContainer.innerHTML += components.carouselSection('Hot Movies', hotMoviesSeries.movie, { id: 'hot-movies' });
-  }
-  if (hotMoviesSeries && hotMoviesSeries.series && hotMoviesSeries.series.length > 0) {
-    sectionsContainer.innerHTML += components.carouselSection('Hot Series', hotMoviesSeries.series, { id: 'hot-series' });
-  }
-  if (trending && trending.subjectList && trending.subjectList.length > 0) {
-    sectionsContainer.innerHTML += components.carouselSection('Trending Now', trending.subjectList, { id: 'trending' });
-  }
+  // Rows near the top load their posters straight away; the rest load as you scroll.
+  let rowIndex = 0;
+  const seen = new Set();
+  const addRow = (title, items, id) => {
+    if (!items || items.length === 0 || seen.has(title)) return;
+    seen.add(title);
+    sectionsContainer.insertAdjacentHTML('beforeend', components.carouselSection(title, items, {
+      id,
+      eagerCount: rowIndex < 4 ? 7 : 0,
+      priority: rowIndex === 0
+    }));
+    rowIndex++;
+  };
+  const slug = title => `section-${String(title).replace(/\s+/g, '-').toLowerCase()}`;
+
+  if (hotMoviesSeries && hotMoviesSeries.movie) addRow('Hot Movies', hotMoviesSeries.movie, 'hot-movies');
+  if (hotMoviesSeries && hotMoviesSeries.series) addRow('Hot Series', hotMoviesSeries.series, 'hot-series');
+  if (trending && trending.subjectList) addRow('Trending Now', trending.subjectList, 'trending');
 
   operatingList.forEach((section, index) => {
     if (index === 0 && section.type === 'BANNER') return;
     const items = section.banner && section.banner.items && section.banner.items.length > 0
       ? section.banner.items
       : (section.subjects || []);
-    if (items.length > 0) {
-      const title = section.title || section.name || 'Featured';
-      if (sectionsContainer.querySelector(`[data-section="${title}"]`)) return;
-      sectionsContainer.innerHTML += components.carouselSection(title, items, { id: `section-${title.replace(/[\s]+/g, '-').toLowerCase()}` });
-    }
+    const title = section.title || section.name || 'Featured';
+    addRow(title, items, slug(title));
   });
 
   homeList.forEach(section => {
     const items = section.subjects || section.items || section.data || [];
-    if (items.length > 0) {
-      const title = section.title || section.name || 'Featured';
-      if (sectionsContainer.querySelector(`[data-section="${title}"]`)) return;
-      sectionsContainer.innerHTML += components.carouselSection(title, items, { id: `section-${title.replace(/\s+/g, '-').toLowerCase()}` });
-    }
+    const title = section.title || section.name || 'Featured';
+    addRow(title, items, slug(title));
   });
 
   topPickList.forEach(section => {
     const items = section.subjects || section.items || section.data || [];
-    if (items.length > 0) {
-      const title = section.title || section.name || 'Top Picks';
-      if (sectionsContainer.querySelector(`[data-section="${title}"]`)) return;
-      sectionsContainer.innerHTML += components.carouselSection(title, items, { id: `section-${title.replace(/\s+/g, '-').toLowerCase()}` });
-    }
+    const title = section.title || section.name || 'Top Picks';
+    addRow(title, items, slug(title));
   });
 
   initCarousels();
+}
+
+function hydrateHeroSlide(slide) {
+  if (!slide) return;
+  const backdrop = slide.querySelector('.cs-hero-backdrop[data-bg]');
+  if (!backdrop) return;
+  backdrop.style.backgroundImage = 'url(' + JSON.stringify(backdrop.getAttribute('data-bg')) + ')';
+  backdrop.removeAttribute('data-bg');
 }
 
 function initHeroCarousel() {
@@ -128,7 +171,6 @@ function initHeroCarousel() {
   if (slides.length === 0) return;
 
   let current = 0;
-  let interval;
 
   function showSlide(index) {
     slides.forEach(s => s.classList.remove('active'));
@@ -137,6 +179,9 @@ function initHeroCarousel() {
       dots.forEach(d => d.classList.remove('active'));
       if (dots[index]) dots[index].classList.add('active');
     }
+    // Later slides only download their picture when they are about to be shown.
+    hydrateHeroSlide(slides[index]);
+    hydrateHeroSlide(slides[(index + 1) % slides.length]);
     if (slides[index]) slides[index].classList.add('active');
     current = index;
   }
@@ -156,19 +201,20 @@ function initHeroCarousel() {
   }
 
   function nextSlide() {
-    const next = (current + 1) % slides.length;
-    showSlide(next);
+    showSlide((current + 1) % slides.length);
   }
 
   function autoPlay() {
-    interval = setInterval(nextSlide, 5000);
+    clearInterval(heroTimer);
+    heroTimer = setInterval(nextSlide, 5000);
   }
 
   function resetAutoPlay() {
-    clearInterval(interval);
     autoPlay();
   }
 
+  // Get the second picture ready once the first rows have had their turn.
+  setTimeout(() => hydrateHeroSlide(slides[1]), 1500);
   autoPlay();
 }
 
