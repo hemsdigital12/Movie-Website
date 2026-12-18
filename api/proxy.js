@@ -114,10 +114,14 @@ function buildUpstreamRequestHeaders(request, rangeOverride) {
   const userAgent = process.env.UPSTREAM_USER_AGENT || request.headers.get('user-agent');
   if (userAgent) headers.set('User-Agent', userAgent);
 
-  const referer = process.env.UPSTREAM_REFERER || request.headers.get('referer') || SITE_ORIGIN;
-  const origin = process.env.UPSTREAM_ORIGIN || request.headers.get('origin') || SITE_ORIGIN.replace(/\/$/, '');
-  if (referer) headers.set('Referer', referer);
-  if (origin) headers.set('Origin', origin);
+  // Never forward the visitor's own site as Referer/Origin: the media CDN
+  // rejects requests that do not look like they came from the provider's site.
+  // Override with UPSTREAM_REFERER / UPSTREAM_ORIGIN in Vercel if needed.
+  const providerSite = `https://${process.env.MOVIEBOX_HOST || 'moviebox.ph'}/`;
+  const referer = process.env.UPSTREAM_REFERER || providerSite;
+  const origin = process.env.UPSTREAM_ORIGIN || providerSite.replace(/\/$/, '');
+  headers.set('Referer', referer);
+  headers.set('Origin', origin);
   return headers;
 }
 
