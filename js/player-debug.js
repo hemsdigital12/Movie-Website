@@ -2,6 +2,7 @@
 (function () {
   var panel = null;
   var seen = {};
+  var linkShown = {};
 
   function ensurePanel() {
     if (panel) return panel;
@@ -14,7 +15,7 @@
     close.onclick = function () { panel.remove(); panel = null; };
     var title = document.createElement('div');
     title.style.cssText = 'font-weight:bold;margin-bottom:6px;';
-    title.textContent = 'Video debug (send me a screenshot of this)';
+    title.textContent = 'Video debug v2 (send me a screenshot of this)';
     panel.appendChild(close);
     panel.appendChild(title);
     document.body.appendChild(panel);
@@ -29,13 +30,36 @@
     p.appendChild(line);
   }
 
+  function logLink(rawUrl) {
+    if (!rawUrl || linkShown[rawUrl]) return;
+    linkShown[rawUrl] = true;
+    var p = ensurePanel();
+    var line = document.createElement('div');
+    line.style.cssText = 'margin:6px 0;padding-top:6px;border-top:1px solid #333;';
+    var a = document.createElement('a');
+    a.href = rawUrl;
+    a.target = '_blank';
+    a.rel = 'noreferrer noopener';
+    a.textContent = 'TAP HERE: open the video link directly (tell me what you see)';
+    a.style.cssText = 'color:#4da3ff;font-weight:bold;text-decoration:underline;';
+    line.appendChild(a);
+    p.appendChild(line);
+  }
+
   function sourceKind(src) {
     try {
       var u = new URL(src, location.origin);
       if (u.origin === location.origin) return 'local proxy';
-      if (/zstlab\.cyou$/i.test(u.hostname)) return 'provider proxy (zstlab)';
       return 'direct CDN (' + u.hostname + ')';
     } catch (e) { return 'unknown'; }
+  }
+
+  function rawTarget(src) {
+    try {
+      var u = new URL(src, location.origin);
+      if (u.origin === location.origin && /\/api\/proxy/.test(u.pathname)) return u.searchParams.get('url') || '';
+      return u.toString();
+    } catch (e) { return ''; }
   }
 
   var CODES = { 1: 'ABORTED', 2: 'NETWORK', 3: 'DECODE', 4: 'SRC_NOT_SUPPORTED' };
@@ -50,11 +74,13 @@
     var kind = sourceKind(src);
     var code = v.error ? v.error.code : 0;
     var head = '[' + kind + '] media error ' + code + ' ' + (CODES[code] || '');
+    var raw = rawTarget(src);
 
     var u;
     try { u = new URL(src, location.origin); } catch (e) { log(head); return; }
     if (u.origin !== location.origin) {
       log(head + '\n(cross-origin source, cannot inspect response)');
+      logLink(raw);
       return;
     }
 
@@ -65,10 +91,11 @@
           '\nupstream host: ' + (res.headers.get('x-proxy-upstream-host') || '-');
         if (res.ok && /video|octet-stream/i.test(type)) {
           log(info + '\nProxy returned video bytes OK, so the file itself may be the problem.');
+          logLink(raw);
           return;
         }
-        return res.text().then(function (body) { log(info + '\nbody: ' + body.slice(0, 1200)); });
+        return res.text().then(function (body) { log(info + '\nbody: ' + body.slice(0, 1200)); logLink(raw); });
       })
-      .catch(function (err) { log(head + '\nfetch failed: ' + err.message); });
+      .catch(function (err) { log(head + '\nfetch failed: ' + err.message); logLink(raw); });
   }, true);
 })();
