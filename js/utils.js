@@ -18,7 +18,7 @@ function mediaUrlInfo(url) {
       hostname: parsed.hostname.toLowerCase().replace(/\.$/, ''),
       pathname: parsed.pathname,
       extension: (parsed.pathname.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase(),
-      isProviderProxy: /(^|\.)zstlab\.cyou$/i.test(parsed.hostname) && /\/api\/proxy(?:-download)?$/i.test(parsed.pathname)
+      isProviderProxy: false
     };
   } catch {
     return null;
@@ -248,15 +248,12 @@ function getMediaVariants(mediaData, kind = 'stream') {
   });
 }
 
+// Playback sources for one video: through our own proxy first, then the raw URL.
 function getStreamSources(url) {
   const info = mediaUrlInfo(url);
   const upstreamUrl = info?.url || unwrapProxyTarget(url);
   if (!upstreamUrl) return [];
-  const localProxyUrl = proxyUrl(upstreamUrl);
-  const providerProxyBase = get('api.providerProxyUrl') || 'https://api.zstlab.cyou/api/proxy';
-  const providerSeparator = providerProxyBase.includes('?') ? '&' : '?';
-  const providerProxy = `${providerProxyBase}${providerSeparator}url=${encodeURIComponent(upstreamUrl)}&_cinemind_provider_ts=${Date.now()}`;
-  return [...new Set([localProxyUrl, providerProxy, upstreamUrl])];
+  return [...new Set([proxyUrl(upstreamUrl), upstreamUrl].filter(Boolean))];
 }
 
 function getStreamCandidates(mediaData) {
