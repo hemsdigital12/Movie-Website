@@ -2,11 +2,8 @@ const DEFAULT_ALLOWED_HOSTS = [
   'bcdnxw.hakunaymatata.com',
   'bcdnw.hakunaymatata.com',
   'pbcdnw.aoneroom.com',
-  'cacdn.hakunaymatata.com',
-  'api.zstlab.cyou',
-  'zstlab.cyou'
+  'cacdn.hakunaymatata.com'
 ];
-const SITE_ORIGIN = 'https://fmoviesunblocked.net/';
 const INITIAL_RANGE = 'bytes=0-65535';
 const MEDIA_EXTENSIONS = /\.(?:mp4|m4v|webm|mov|m3u8|mpd)$/i;
 const SUBTITLE_EXTENSIONS = /\.(?:srt|vtt|ass|ssa|ttml|dfxp)$/i;
@@ -129,17 +126,6 @@ async function fetchWithTimeout(url, options, timeoutMs) {
   }
 }
 
-async function fetchProvider(targetUrl, request, range) {
-  const providerBase = process.env.PROVIDER_PROXY_URL || 'https://api.zstlab.cyou/api/proxy';
-  const separator = providerBase.includes('?') ? '&' : '?';
-  const providerUrl = `${providerBase}${separator}url=${encodeURIComponent(targetUrl.toString())}&_cinemind_proxy_ts=${Date.now()}`;
-  return fetchWithTimeout(providerUrl, {
-    method: request.method,
-    headers: buildUpstreamRequestHeaders(request, range),
-    redirect: 'follow'
-  }, 15_000);
-}
-
 // Short, safe description of a failed upstream attempt (for debugging).
 async function describeFailure(response, error) {
   if (!response) return { error: error ? String(error.name === 'AbortError' ? 'timeout' : (error.message || error)).slice(0, 160) : 'no response' };
@@ -198,74 +184,50 @@ export default async function handler(request) {
   const path = targetUrl.pathname.toLowerCase();
   const isVideoMedia = MEDIA_EXTENSIONS.test(path);
   const isSubtitleMedia = SUBTITLE_EXTENSIONS.test(path);
-  const isApiHost = targetUrl.hostname === 'api.zstlab.cyou' || targetUrl.hostname === 'zstlab.cyou';
   const isDownloadRequest = Boolean(name);
   const requestedRange = request.headers.get('range');
   const range = isDownloadRequest
     ? null
-    : (requestedRange || (!isApiHost && isVideoMedia && !isSubtitleMedia ? INITIAL_RANGE : null));
+    : (requestedRange || (isVideoMedia && !isSubtitleMedia ? INITIAL_RANGE : null));
 
+  let upstream = null;
+  let upstreamError = null;
   try {
-    // 1) Direct request to the media host.
-    let direct = null;
-    let directError = null;
-    try {
-      direct = await fetchWithTimeout(targetUrl, {
-        method: request.method,
-        headers: buildUpstreamRequestHeaders(request, range),
-        redirect: 'follow'
-      }, !isDownloadRequest && isVideoMedia ? 4_500 : 15_000);
-    } catch (error) {
-      if (isApiHost) throw error;
-      directError = error;
-    }
-
-    let upstream = direct;
-    let provider = null;
-    let providerError = null;
-
-    // 2) Fall back to the provider proxy only if the direct request failed.
-    if ((!direct || (!direct.ok && direct.status !== 304)) && !isApiHost) {
-      try {
-        provider = await fetchProvider(targetUrl, request, range);
-      } catch (error) {
-        providerError = error;
-      }
-      if (provider && (provider.ok || provider.status === 304 || !direct)) upstream = provider;
-    }
-
-    if (!upstream) {
-      return jsonResponse({
-        error: 'Upstream unavailable',
-        direct: await describeFailure(direct, directError),
-        provider: await describeFailure(provider, providerError)
-      }, 504);
-    }
-
-    if (!upstream.ok && upstream.status !== 304) {
-      const headers = new Headers(commonHeaders());
-      headers.set('Cache-Control', 'no-store');
-      headers.set('X-Proxy-Upstream-Status', String(upstream.status));
-      const payload = {
-        error: 'Upstream request failed',
-        upstreamStatus: upstream.status,
-        upstreamHost: targetUrl.hostname,
-        // Both attempts, so the real first failure is not hidden by the fallback.
-        direct: await describeFailure(direct, directError),
-        provider: isApiHost ? undefined : await describeFailure(provider, providerError)
-      };
-      return new Response(JSON.stringify(payload), {
-        status: upstream.status,
-        headers: { ...Object.fromEntries(headers.entries()), 'Content-Type': 'application/json; charset=utf-8' }
-      });
-    }
-
-    return new Response(request.method === 'HEAD' ? null : upstream.body, {
-      status: upstream.status,
-      headers: buildResponseHeaders(upstream, targetUrl, name, isSubtitleMedia)
-    });
+    upstream = await fetchWithTimeout(targetUrl, {
+      method: request.method,
+      headers: buildUpstreamRequestHeaders(request, range),
+      redirect: 'follow'
+    }, !isDownloadRequest && isVideoMedia ? 8_000 : 15_000);
   } catch (error) {
-    console.error('Proxy error:', error);
-    return jsonResponse({ error: 'Proxy failed', detail: String(error && error.message || error).slice(0, 160) }, 502);
+    upstreamError = error;
   }
+
+  if (!upstream) {
+    console.error('Proxy error:', upstreamError);
+    return jsonResponse({
+      error: 'Upstream unavailable',
+      upstreamHost: targetUrl.hostname,
+      direct: await describeFailure(null, upstreamError)
+    }, 504);
+  }
+
+  if (!upstream.ok && upstream.status !== 304) {
+    const headers = new Headers(commonHeaders());
+    headers.set('Cache-Control', 'no-store');
+    headers.set('X-Proxy-Upstream-Status', String(upstream.status));
+    return new Response(JSON.stringify({
+      error: 'Upstream request failed',
+      upstreamStatus: upstream.status,
+      upstreamHost: targetUrl.hostname,
+      direct: await describeFailure(upstream, null)
+    }), {
+      status: upstream.status,
+      headers: { ...Object.fromEntries(headers.entries()), 'Content-Type': 'application/json; charset=utf-8' }
+    });
+  }
+
+  return new Response(request.method === 'HEAD' ? null : upstream.body, {
+    status: upstream.status,
+    headers: buildResponseHeaders(upstream, targetUrl, name, isSubtitleMedia)
+  });
 }
