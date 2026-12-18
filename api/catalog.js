@@ -188,14 +188,26 @@ export default async function handler(request) {
         ]);
         const upstreamErrors = [play, download, caption].map(x => x.data?.error).filter(Boolean);
         if (!token) upstreamErrors.push('no visitor token from /home');
+
+        // The stream host (bcdnxw) often answers 530. The download host serves
+        // the same MP4 files, so prefer the matching download URL for playback.
+        const downloadList = download.data?.data?.downloads || [];
+        const downloadByResolution = new Map(
+          downloadList.filter(d => d && d.url).map(d => [String(d.resolution || d.resolutions), d])
+        );
+        const streamList = (play.data?.data?.streams || []).map(s => {
+          const match = downloadByResolution.get(String(s.resolutions || s.resolution));
+          return match && match.url ? { ...s, url: match.url, originalUrl: s.url } : s;
+        });
+
         result = { status: true, data: {
           ...(play.data?.data || {}),
           ...(download.data?.data || {}),
           captions: caption.data?.data?.captions || download.data?.data?.captions || [],
-          streams: play.data?.data?.streams || [],
+          streams: streamList,
           hls: play.data?.data?.hls || [],
           dash: play.data?.data?.dash || [],
-          downloads: download.data?.data?.downloads || [],
+          downloads: downloadList,
           _upstreamErrors: upstreamErrors
         }};
         break;
