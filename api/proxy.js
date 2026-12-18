@@ -1,5 +1,6 @@
 const DEFAULT_ALLOWED_HOSTS = [
   'bcdnxw.hakunaymatata.com',
+  'bcdnw.hakunaymatata.com',
   'pbcdnw.aoneroom.com',
   'cacdn.hakunaymatata.com',
   'api.zstlab.cyou',
