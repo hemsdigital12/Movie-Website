@@ -67,7 +67,7 @@
           log(info + '\nProxy returned video bytes OK, so the file itself may be the problem.');
           return;
         }
-        return res.text().then(function (body) { log(info + '\nbody: ' + body.slice(0, 400)); });
+        return res.text().then(function (body) { log(info + '\nbody: ' + body.slice(0, 1200)); });
       })
       .catch(function (err) { log(head + '\nfetch failed: ' + err.message); });
   }, true);
