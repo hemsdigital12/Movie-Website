@@ -93,13 +93,6 @@ function parseTargetUrl(rawTargetUrl) {
   }
 }
 
-function signedUrlExpiry(targetUrl) {
-  const value = targetUrl.searchParams.get('t');
-  if (!value || !/^\d{9,}$/.test(value)) return null;
-  const timestamp = Number(value);
-  return Number.isSafeInteger(timestamp) ? timestamp : null;
-}
-
 function buildUpstreamRequestHeaders(request, rangeOverride) {
   const headers = new Headers();
   for (const name of FORWARDED_REQUEST_HEADERS) {
@@ -145,6 +138,19 @@ async function fetchProvider(targetUrl, request, range) {
     headers: buildUpstreamRequestHeaders(request, range),
     redirect: 'follow'
   }, 15_000);
+}
+
+// Short, safe description of a failed upstream attempt (for debugging).
+async function describeFailure(response, error) {
+  if (!response) return { error: error ? String(error.name === 'AbortError' ? 'timeout' : (error.message || error)).slice(0, 160) : 'no response' };
+  let body = '';
+  try { body = (await response.clone().text()).replace(/\s+/g, ' ').slice(0, 160); } catch {}
+  return {
+    status: response.status,
+    server: response.headers.get('server') || undefined,
+    contentType: response.headers.get('content-type') || undefined,
+    body
+  };
 }
 
 function buildResponseHeaders(upstream, targetUrl, name, isSubtitleMedia) {
@@ -200,34 +206,54 @@ export default async function handler(request) {
     : (requestedRange || (!isApiHost && isVideoMedia && !isSubtitleMedia ? INITIAL_RANGE : null));
 
   try {
-    let upstream;
+    // 1) Direct request to the media host.
+    let direct = null;
+    let directError = null;
     try {
-      upstream = await fetchWithTimeout(targetUrl, {
+      direct = await fetchWithTimeout(targetUrl, {
         method: request.method,
         headers: buildUpstreamRequestHeaders(request, range),
         redirect: 'follow'
       }, !isDownloadRequest && isVideoMedia ? 4_500 : 15_000);
     } catch (error) {
-      if (!isApiHost) upstream = await fetchProvider(targetUrl, request, range);
-      else throw error;
+      if (isApiHost) throw error;
+      directError = error;
     }
 
-    if ((!upstream || !upstream.ok) && !isApiHost) {
-      upstream = await fetchProvider(targetUrl, request, range);
+    let upstream = direct;
+    let provider = null;
+    let providerError = null;
+
+    // 2) Fall back to the provider proxy only if the direct request failed.
+    if ((!direct || (!direct.ok && direct.status !== 304)) && !isApiHost) {
+      try {
+        provider = await fetchProvider(targetUrl, request, range);
+      } catch (error) {
+        providerError = error;
+      }
+      if (provider && (provider.ok || provider.status === 304 || !direct)) upstream = provider;
     }
-    if (!upstream) return jsonResponse({ error: 'Upstream unavailable' }, 504);
+
+    if (!upstream) {
+      return jsonResponse({
+        error: 'Upstream unavailable',
+        direct: await describeFailure(direct, directError),
+        provider: await describeFailure(provider, providerError)
+      }, 504);
+    }
+
     if (!upstream.ok && upstream.status !== 304) {
-      const expiry = signedUrlExpiry(targetUrl);
-      const payload = {
-        error: 'Upstream request failed',
-        upstreamStatus: upstream.status,
-        upstreamStatusText: upstream.statusText,
-        upstreamHost: targetUrl.hostname,
-        ...(expiry !== null && expiry * 1000 < Date.now() ? { signedUrlExpired: true } : {})
-      };
       const headers = new Headers(commonHeaders());
       headers.set('Cache-Control', 'no-store');
       headers.set('X-Proxy-Upstream-Status', String(upstream.status));
+      const payload = {
+        error: 'Upstream request failed',
+        upstreamStatus: upstream.status,
+        upstreamHost: targetUrl.hostname,
+        // Both attempts, so the real first failure is not hidden by the fallback.
+        direct: await describeFailure(direct, directError),
+        provider: isApiHost ? undefined : await describeFailure(provider, providerError)
+      };
       return new Response(JSON.stringify(payload), {
         status: upstream.status,
         headers: { ...Object.fromEntries(headers.entries()), 'Content-Type': 'application/json; charset=utf-8' }
@@ -240,10 +266,6 @@ export default async function handler(request) {
     });
   } catch (error) {
     console.error('Proxy error:', error);
-    const expiry = signedUrlExpiry(targetUrl);
-    return jsonResponse({
-      error: 'Proxy failed',
-      ...(expiry !== null && expiry * 1000 < Date.now() ? { signedUrlExpired: true } : {})
-    }, 502);
+    return jsonResponse({ error: 'Proxy failed', detail: String(error && error.message || error).slice(0, 160) }, 502);
   }
 }
