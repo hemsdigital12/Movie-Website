@@ -210,7 +210,9 @@ function getMediaVariants(mediaData, kind = 'stream') {
   const keys = kind === 'stream'
     ? ['streams', 'stream', 'streamUrl', 'stream_url', 'videoUrl', 'video_url', 'url']
     : ['downloads', 'download', 'downloadUrl', 'download_url'];
-  const collection = resolveField(data, keys);
+  // The API often returns the list itself (data.streams = [...]); only look
+  // for a named field when we were handed a wrapper object.
+  const collection = Array.isArray(data) ? data : resolveField(data, keys);
   if (!collection) return [];
   const entries = Array.isArray(collection) ? collection : [collection];
   const variants = entries.map((item, index) => {
