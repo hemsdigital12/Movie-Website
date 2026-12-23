@@ -225,3 +225,8 @@ Quality selection is available for both movies and series. The Watch Now, Downlo
 ### Stream reliability and proxy notes
 The Vercel media endpoint runs on the Edge Runtime. It validates HTTPS targets, returns plain `Forbidden` for direct non-browser-looking requests, forwards `Host`, `Referer`, `Origin`, redirects, and byte ranges, and preserves `Content-Range`, `Content-Length`, and `Accept-Ranges` headers. When an upstream CDN rejects the Vercel egress address, the proxy retries through the configured provider path with a browser signature and a cache-busting key.
 For MP4 playback, the proxy uses cache-busted ranged requests and returns standards-compliant `206 Partial Content` responses. Frontend stream, download, and subtitle links also receive cache-busting parameters so signed URLs and previously cached ranges are not reused. Subtitle SRT files are converted to valid WebVTT, both timestamp separators are normalized, provider delay offsets are applied, and the selected track is explicitly set to `showing`. The live deployment was syntax-checked and verified with 360p, 480p, and 1080p choices, episode-specific download qualities, and 891 parsed English subtitle cues.
+
+
+## MovieBox API adapter
+
+A secure PakiDev MovieBox catalog adapter is available at `GET /api/moviebox?endpoint=...`. See [MovieBox API integration](docs/MOVIEBOX-API.md) for endpoint parameters, Vercel key setup, and browser-client usage. The API key must be stored as `PAKIDEV_API_KEY` in Vercel Environment Variables.
