@@ -31,7 +31,7 @@ const REQUIRED = {
 };
 
 const ALLOWED_PARAMS = new Set([
-  'q', 'subject_id', 'action', 'season', 'episode', 'genre', 'country',
+  'q', 'subject_id', 'action', 'season', 'episode', 'genre', 'country', 'type',
   'year', 'subjectType', 'sort', 'page', 'perPage', 'language'
 ]);
 
