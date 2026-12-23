@@ -11,7 +11,7 @@
     const type=item.subjectType??item.subject_type??item.type??item.content_type;
     return {...item,...(id!=null?{id:String(id),subjectId:String(id),subject_id:String(id)}:{}),
       ...(poster?{poster:poster,cover:poster}:{}),...(backdrop?{backdrop:backdrop,image:backdrop}:{}),
-      ...(type!=null?{subjectType:typeof type==='string'?(/series|tv|show/i.test(type)?2:(/movie|film/i.test(type)?1:type)):type}:{}),
+      ...(type!=null?{subjectType:typeof type==='string'?(/series|tv|show/i.test(type)?2:(/movie|film/i.test(type)?1:(type==='2'?2:(type==='1'?1:type)))):type}:{}),
       title:item.title??item.name??item.original_title??item.originalTitle??'Untitled'};
   };
   const itemsFrom = function(raw) {
