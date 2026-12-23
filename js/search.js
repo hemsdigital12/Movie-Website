@@ -20,7 +20,7 @@ async function initSearch() {
   const typeParam = params.get('type') || '';
   const sectionParam = params.get('section') || '';
   currentSection = sectionParam;
-  currentFilters = { genre:params.get('genre')||'', country:params.get('country')||'', year:params.get('year')||'', sort:params.get('sort')||'', subjectType:currentSubjectType, page:currentPage, perPage:24 };
+  currentFilters = { genre:params.get('genre')||'', country:params.get('country')||'', year:params.get('year')||'', sort:params.get('sort')||'' };
   Object.keys(currentFilters).forEach(key=>{if(!currentFilters[key])delete currentFilters[key];});
 
   if (typeParam === 'movie') currentSubjectType = 'MOVIE';
@@ -41,7 +41,7 @@ async function initSearch() {
   if (sectionParam === 'trending') { await loadTrending(); return; }
   if (sectionParam === 'cartoons') { await loadCartoons(); return; }
 
-  if (currentQuery || Object.keys(currentFilters).length) { await loadSearchResults(); }
+  if (currentQuery || currentFilters.genre) { await loadSearchResults(); }
 }
 
 async function loadTrending() {
@@ -126,7 +126,7 @@ async function loadSearchResults() {
   if (paginationContainer) paginationContainer.innerHTML = '';
 
   try {
-    const hasFilters = Boolean(currentFilters.genre || currentFilters.country || currentFilters.year || currentFilters.sort);
+    const hasFilters = Boolean(currentFilters.genre);
     const data = hasFilters ? await api.filterMovies({...currentFilters,page:currentPage}) : await api.searchMovies(currentQuery, currentPage, cfg.get('api.search.perPage') || 24, currentSubjectType);
     const pager = (data && data.data && data.data.pager) || {};
     const items = (data && data.data && data.data.items) || [];
