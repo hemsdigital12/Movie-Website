@@ -147,13 +147,17 @@ function getPopularSearches() { return Promise.resolve({status:true,data:{everyo
 function getHotMoviesSeries() { return getHomepage().then(r=>({status:true,data:r.data.hotMoviesSeries})); }
 function getTrending(page,perPage) { return window.CineMind.moviebox.trending((page||0)+1,perPage||24).then(raw=>({status:true,data:{...mbData(raw),subjectList:mbItems(raw)}})); }
 function getDetails(subjectId) {
-  if(!subjectId)throw new Error('subjectId is required');
-  return Promise.all([window.CineMind.moviebox.detail(subjectId),window.CineMind.moviebox.seasons(subjectId).catch(()=>null)]).then(async ([raw,seasonsRaw])=>{
-    const d=mbData(raw),subject=window.CineMind.moviebox.normalizeItem(d.subject||d.item||d.movie||d.series||d);
-    const sd=seasonsRaw?mbData(seasonsRaw):d;
-    let seasons=Array.isArray(sd.seasons)?sd.seasons:(Array.isArray(sd.items)?sd.items:(Array.isArray(sd.list)?sd.list:[]));
-    if(seasons.length){seasons=await Promise.all(seasons.map(async (season,index)=>{const number=Number(season.season_number??season.season??season.number??season.se??(index+1));const embedded=Array.isArray(season.episodes)||Array.isArray(season.episodeList)||Array.isArray(season.items);if(embedded)return season;try{const eraw=await window.CineMind.moviebox.episodes(subjectId,number);const ed=mbData(eraw);const episodes=mbItems(eraw);return {...season,season:number,episodes:episodes.length?episodes:(Array.isArray(ed.episodes)?ed.episodes:[])};}catch(_){return season;}}));}
-    return {status:true,data:{...d,subject:subject,seasons:seasons}};
+  if (!subjectId) return Promise.reject(new Error('subjectId is required'));
+  // Use the same ShowBox H5 detail service as the deployed /api/catalog
+  // adapter. The PakiDev detail route is a separate catalogue source and
+  // can stall/fail independently of the ShowBox IDs used by this page.
+  return request('item-details', { subjectId }).then(raw => {
+    const d = mbData(raw);
+    const rawSubject = d.subject || d.item || d.movie || d.series || d;
+    const subject = window.CineMind.moviebox.normalizeItem(rawSubject);
+    const seasons = Array.isArray(d.seasons) ? d.seasons
+      : (Array.isArray(d.resource?.seasons) ? d.resource.seasons : []);
+    return { status: true, data: { ...d, subject, seasons } };
   });
 }
 function getDetailsFresh(subjectId) { return getDetails(subjectId); }
