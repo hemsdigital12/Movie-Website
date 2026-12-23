@@ -148,7 +148,8 @@ function getDetails(subjectId) {
   return Promise.all([window.CineMind.moviebox.detail(subjectId),window.CineMind.moviebox.seasons(subjectId).catch(()=>null)]).then(([raw,seasonsRaw])=>{
     const d=mbData(raw),subject=window.CineMind.moviebox.normalizeItem(d.subject||d.item||d.movie||d.series||d);
     const sd=seasonsRaw?mbData(seasonsRaw):d;
-    const seasons=Array.isArray(sd.seasons)?sd.seasons:(Array.isArray(sd.items)?sd.items:(Array.isArray(sd.list)?sd.list:[]));
+    let seasons=Array.isArray(sd.seasons)?sd.seasons:(Array.isArray(sd.items)?sd.items:(Array.isArray(sd.list)?sd.list:[]));
+    if(seasons.length){seasons=await Promise.all(seasons.map(async (season,index)=>{const number=Number(season.season_number??season.season??season.number??season.se??(index+1));const embedded=Array.isArray(season.episodes)||Array.isArray(season.episodeList)||Array.isArray(season.items);if(embedded)return season;try{const eraw=await window.CineMind.moviebox.episodes(subjectId,number);const ed=mbData(eraw);const episodes=mbItems(eraw);return {...season,season:number,episodes:episodes.length?episodes:(Array.isArray(ed.episodes)?ed.episodes:[])};}catch(_){return season;}}));}
     return {status:true,data:{...d,subject:subject,seasons:seasons}};
   });
 }
