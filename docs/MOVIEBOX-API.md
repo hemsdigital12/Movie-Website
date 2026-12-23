@@ -40,7 +40,9 @@ Example requests:
 
 ## Playback
 
-The PakiDev endpoints integrated here provide discovery and metadata. Hemora's existing playback request remains separate; it is not silently redirected through a different upstream or used to evade regional restrictions. Playback should only be connected to a media endpoint and access method the provider explicitly authorizes.
+Hemora playback is connected to the documented ShowBox H5 media routes through `GET /api/catalog?endpoint=media`. The adapter requests `/subject/play`, `/subject/download`, and `/subject/caption` using the selected title's `subjectId`, `detailPath`, season, and episode. The player reads the returned stream variants, download variants, and captions for quality selection and subtitle controls. Playback requests are made fresh rather than reusing cached stream URLs.
+
+The separate signed Mobile BFF routes in `api/showbox-api.js` are not used by the website because the provider reports a regional restriction for this deployment region. The integration does not route around that restriction; it uses only the H5 access path already exposed by the provider. If the H5 service itself denies access, Hemora shows the upstream error rather than trying another region or mobile route.
 
 ## Notes
 
