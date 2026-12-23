@@ -139,6 +139,8 @@ function searchMovies(query,page,perPage,subjectType) {
     return {status:true,data:{...d,items:items,subjectList:items,pager:{...(d.pager||{}),totalCount:total,totalPages:Number(d.totalPages||Math.ceil(total/(perPage||24)))}}};
   });
 }
+function getCartoons() { return window.CineMind.moviebox.cartoons().then(raw=>({status:true,data:{items:mbItems(raw),subjectList:mbItems(raw)}})); }
+function filterMovies(options={}) { return window.CineMind.moviebox.filter(options).then(raw=>{const d=mbData(raw),items=mbItems(raw),total=Number(d.total??d.total_count??d.count??items.length);return {status:true,data:{...d,items:items,pager:{...(d.pager||{}),totalCount:total}}};}); }
 function getSearchSuggestions(query,perPage) { return window.CineMind.moviebox.suggest(query||'').then(raw=>({status:true,data:{suggestions:mbItems(raw)}})); }
 function getPopularSearches() { return Promise.resolve({status:true,data:{everyoneSearch:[]}}); }
 function getHotMoviesSeries() { return getHomepage().then(r=>r.data.hotMoviesSeries); }
@@ -176,6 +178,8 @@ window.CineMind.api = {
   getHomepage,
   searchMovies,
   getSearchSuggestions,
+  getCartoons,
+  filterMovies,
   getPopularSearches,
   getHotMoviesSeries,
   getTrending,
