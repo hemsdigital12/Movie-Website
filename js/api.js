@@ -148,7 +148,7 @@ function getHotMoviesSeries() { return getHomepage().then(r=>({status:true,data:
 function getTrending(page,perPage) { return window.CineMind.moviebox.trending((page||0)+1,perPage||24).then(raw=>({status:true,data:{...mbData(raw),subjectList:mbItems(raw)}})); }
 function getDetails(subjectId) {
   if(!subjectId)throw new Error('subjectId is required');
-  return Promise.all([window.CineMind.moviebox.detail(subjectId),window.CineMind.moviebox.seasons(subjectId).catch(()=>null)]).then(([raw,seasonsRaw])=>{
+  return Promise.all([window.CineMind.moviebox.detail(subjectId),window.CineMind.moviebox.seasons(subjectId).catch(()=>null)]).then(async ([raw,seasonsRaw])=>{
     const d=mbData(raw),subject=window.CineMind.moviebox.normalizeItem(d.subject||d.item||d.movie||d.series||d);
     const sd=seasonsRaw?mbData(seasonsRaw):d;
     let seasons=Array.isArray(sd.seasons)?sd.seasons:(Array.isArray(sd.items)?sd.items:(Array.isArray(sd.list)?sd.list:[]));
@@ -166,6 +166,19 @@ function buildMediaUrl(subjectId, detailPath, season, episode) {
     ...(season !== undefined && season !== null && season !== '' ? { season } : {}),
     ...(episode !== undefined && episode !== null && episode !== '' ? { episode } : {})
   });
+}
+
+function getMedia(subjectId, detailPath, season = 0, episode = 0) {
+  if (!subjectId) return Promise.reject(new Error('subjectId is required'));
+  // Playback is served by the documented ShowBox H5 media routes exposed
+  // through /api/catalog?endpoint=media. Do not use the separate PakiDev
+  // catalogue API for streams; request fresh URLs for every playback attempt.
+  return request('media', {
+    subjectId: String(subjectId),
+    detailPath: detailPath || '',
+    season: season ?? 0,
+    episode: episode ?? 0
+  }, { fresh: true });
 }
 
 function clearCache() { cache.clear(); }
