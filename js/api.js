@@ -128,7 +128,7 @@ function getHomepage() {
   return Promise.all([window.CineMind.moviebox.home(),window.CineMind.moviebox.trending(1,24).catch(()=>null)]).then(([raw,trendingRaw])=>{
     const d=mbData(raw),homeItems=mbItems(raw),trendingItems=trendingRaw?mbItems(trendingRaw):[];
     const items=homeItems.length?homeItems:trendingItems;
-    const banners=Array.isArray(d.banners)?d.banners:(Array.isArray(d.banner)?d.banner:[]);
+    const banners=Array.isArray(d.banners)?d.banners:(Array.isArray(d.banner)?d.banner:(Array.isArray(d.banner?.items)?d.banner.items:[]));
     const sections=Array.isArray(d.sections)?d.sections:(Array.isArray(d.categories)?d.categories:(Array.isArray(d.items)?d.items:[]));
     const movie=items.filter(x=>Number(x.subjectType)===1),series=items.filter(x=>Number(x.subjectType)===2);
     return {status:true,data:{...d,banner:{items:banners.map(x=>window.CineMind.moviebox.normalizeItem(x))},hotMoviesSeries:{movie:movie,series:series},trending:{subjectList:trendingItems.length?trendingItems:items},homeList:sections.map(s=>({...s,subjects:mbItems(s)}))}};
