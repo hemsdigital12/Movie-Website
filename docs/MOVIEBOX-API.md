@@ -1,64 +1,47 @@
 # MovieBox API integration
 
-This repository now includes a secure server-side adapter for the PakiDev MovieBox catalog API.
+Hemora's homepage, search, title details, season/episode lists, recommendations, cartoons, filters, subtitle metadata, and audio-language metadata now use the PakiDev MovieBox API through the server-side Vercel adapter.
 
-## 1. Configure the API key
+## Configure the API key
 
-1. Regenerate the API key that was pasted into chat; treat that old key as compromised.
+1. Regenerate the API key previously pasted into chat; treat it as compromised.
 2. In Vercel, open the Movie-Website project.
 3. Go to **Settings → Environment Variables**.
 4. Add `PAKIDEV_API_KEY` with the newly generated key.
 5. Select Production and Preview (and Development if needed), save, then redeploy.
 
-Do not put the key in `config.json`, HTML, browser JavaScript, or a committed `.env` file.
+Never put the key in `config.json`, HTML, browser JavaScript, or a committed `.env` file.
 
-## 2. Server endpoint
+## Integrated endpoints
 
-All browser requests go through `GET /api/moviebox?endpoint=...`. The Vercel function adds the secret `x-api-key` header and forwards only allow-listed query parameters.
+All browser requests go through `GET /api/moviebox?endpoint=...`. The server adds the secret `x-api-key` header.
 
-Supported endpoint values:
+| Endpoint | Hemora feature |
+|---|---|
+| `home` | Homepage feed and featured sections |
+| `trending` | Trending rows and trending page |
+| `search` | Movie and series search |
+| `suggest` | Search autocomplete |
+| `detail` | Movie/series metadata |
+| `seasons` | Series season list |
+| `episodes` | Season episode lists |
+| `similar` | More Like This recommendations |
+| `cartoons` | Cartoons/animation discovery |
+| `filter` | Genre-based catalog filtering |
+| `subtitles` | Subtitle metadata and available links |
+| `dubs` | Audio-language metadata |
 
-| endpoint | Required query | Purpose |
-|---|---|---|
-| `search` | `q` | Search titles |
-| `home` | — | Home feed |
-| `trending` | — | Trending/latest titles |
-| `cartoons` | — | Animation feed |
-| `filter` | `genre` | Filter by genre/country/year/type/sort |
-| `detail` | `subject_id` | Full title metadata |
-| `seasons` | `subject_id` | Season list |
-| `episodes` | `subject_id` | Episodes; optional `season` (defaults to provider default) |
-| `similar` | `subject_id` | Related titles |
-| `dubs` | `subject_id` | Audio and subtitle track metadata |
-| `subtitles` | `subject_id` | Subtitle metadata |
-| `suggest` | `q` | Search suggestions |
-
-Examples:
+Example requests:
 
 - `/api/moviebox?endpoint=search&q=Avatar`
-- `/api/moviebox?endpoint=detail&subject_id=YOUR_SUBJECT_ID`
-- `/api/moviebox?endpoint=episodes&subject_id=YOUR_SUBJECT_ID&season=1`
-- `/api/moviebox?endpoint=filter&genre=Action&subjectType=1&sort=popular&page=1&perPage=24`
+- `/api/moviebox?endpoint=detail&subject_id=SUBJECT_ID`
+- `/api/moviebox?endpoint=episodes&subject_id=SUBJECT_ID&season=1`
+- `/api/moviebox?endpoint=filter&genre=Action&page=1&perPage=24`
 
-The adapter returns the provider's JSON response without assuming undocumented response fields. Provider errors (including 401 and 429) are passed through for diagnosis.
+## Playback
 
-## 3. Browser client
+The PakiDev endpoints integrated here provide discovery and metadata. Hemora's existing playback request remains separate; it is not silently redirected through a different upstream or used to evade regional restrictions. Playback should only be connected to a media endpoint and access method the provider explicitly authorizes.
 
-Load `/js/moviebox-api.js` on a page after the main application scripts. It exposes:
+## Notes
 
-```js
-window.CineMind.moviebox.search('Avatar');
-window.CineMind.moviebox.home();
-window.CineMind.moviebox.detail('SUBJECT_ID');
-window.CineMind.moviebox.episodes('SUBJECT_ID', 1);
-```
-
-Each method returns a Promise containing the provider JSON. Inspect the returned `data` object before binding fields in UI components because the API documentation supplied for this integration does not include complete response schemas.
-
-## 4. Playback and licensing
-
-This adapter deliberately covers catalog discovery and metadata only. It does not proxy the provider's stream/download endpoints or implement VIP-restriction bypasses. Connect playback only to media sources you are authorized to use and that the provider makes available under its terms.
-
-## 5. Limits
-
-The supplied API documentation states a limit of 100 requests per minute per key. Cache catalog responses where appropriate and avoid firing a request on every keystroke; debounce search/suggestion calls.
+The browser client normalizes common MovieBox response envelopes and field aliases for Hemora's existing cards and detail components. Provider response formats can vary; if an endpoint changes its schema, update the normalizer in `js/moviebox-api.js`.
