@@ -144,7 +144,7 @@ function getCartoons() { return window.CineMind.moviebox.cartoons().then(raw=>({
 function filterMovies(options={}) { return window.CineMind.moviebox.filter(options).then(raw=>{const d=mbData(raw),items=mbItems(raw),total=Number(d.total??d.total_count??d.count??items.length);return {status:true,data:{...d,items:items,pager:{...(d.pager||{}),totalCount:total}}};}); }
 function getSearchSuggestions(query,perPage) { return window.CineMind.moviebox.suggest(query||'').then(raw=>({status:true,data:{suggestions:mbItems(raw)}})); }
 function getPopularSearches() { return Promise.resolve({status:true,data:{everyoneSearch:[]}}); }
-function getHotMoviesSeries() { return getHomepage().then(r=>r.data.hotMoviesSeries); }
+function getHotMoviesSeries() { return getHomepage().then(r=>({status:true,data:r.data.hotMoviesSeries})); }
 function getTrending(page,perPage) { return window.CineMind.moviebox.trending((page||0)+1,perPage||24).then(raw=>({status:true,data:{...mbData(raw),subjectList:mbItems(raw)}})); }
 function getDetails(subjectId) {
   if(!subjectId)throw new Error('subjectId is required');
