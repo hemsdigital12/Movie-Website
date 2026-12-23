@@ -17,7 +17,7 @@
   const itemsFrom = function(raw) {
     const d=unwrap(raw);
     if(Array.isArray(d))return d.map(normalizeItem);
-    return firstArray(d,['items','results','list','subjects','subjectList','movies','series','contents','records']).map(normalizeItem);
+    return firstArray(d,['items','results','list','subjects','subjectList','movies','series','contents','records','episodes','suggestions','suggest','similar']).map(normalizeItem);
   };
   async function call(endpoint,params={}) {
     const url=new URL(ROOT,window.location.origin);url.searchParams.set('endpoint',endpoint);
