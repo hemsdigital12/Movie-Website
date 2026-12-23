@@ -257,7 +257,7 @@ async function loadMediaAvailability(subject, title) {
     }).filter(Boolean);
   };
   const [mediaResult, subtitleResult, dubResult] = await Promise.all([
-    api.getMedia(currentSubjectId, currentDetailPath || 'moviebox', season, episode).then(data=>({data})).catch(error=>({error})),
+    currentDetailPath ? api.getMedia(currentSubjectId, currentDetailPath, season, episode).then(data=>({data})).catch(error=>({error})) : Promise.resolve({error:new Error('No playback detail path was returned by MovieBox')}),
     window.CineMind.moviebox.subtitles(currentSubjectId).then(data=>({data})).catch(error=>({error})),
     window.CineMind.moviebox.dubs(currentSubjectId).then(data=>({data})).catch(error=>({error}))
   ]);
