@@ -7,6 +7,8 @@ var currentQuery = '';
 var currentPage = 1;
 var totalPages = 1;
 var currentSubjectType = 'ALL';
+var currentFilters = {};
+var currentSection = '';
 
 async function initSearch() {
   const skeletonContainer = document.getElementById('search-skeleton-cards');
@@ -17,6 +19,9 @@ async function initSearch() {
   currentPage = parseInt(params.get('page') || '1', 10);
   const typeParam = params.get('type') || '';
   const sectionParam = params.get('section') || '';
+  currentSection = sectionParam;
+  currentFilters = { genre:params.get('genre')||'', country:params.get('country')||'', year:params.get('year')||'', sort:params.get('sort')||'', subjectType:currentSubjectType, page:currentPage, perPage:24 };
+  Object.keys(currentFilters).forEach(key=>{if(!currentFilters[key])delete currentFilters[key];});
 
   if (typeParam === 'movie') currentSubjectType = 'MOVIE';
   else if (typeParam === 'series') currentSubjectType = 'SERIES';
@@ -33,14 +38,10 @@ async function initSearch() {
   // cannot block the actual search request.
   loadPopularSearches();
 
-  if (sectionParam === 'trending') {
-    await loadTrending();
-    return;
-  }
+  if (sectionParam === 'trending') { await loadTrending(); return; }
+  if (sectionParam === 'cartoons') { await loadCartoons(); return; }
 
-  if (currentQuery) {
-    await loadSearchResults();
-  }
+  if (currentQuery || Object.keys(currentFilters).length) { await loadSearchResults(); }
 }
 
 async function loadTrending() {
@@ -125,7 +126,8 @@ async function loadSearchResults() {
   if (paginationContainer) paginationContainer.innerHTML = '';
 
   try {
-    const data = await api.searchMovies(currentQuery, currentPage, cfg.get('api.search.perPage') || 24, currentSubjectType);
+    const hasFilters = Boolean(currentFilters.genre || currentFilters.country || currentFilters.year || currentFilters.sort);
+    const data = hasFilters ? await api.filterMovies({...currentFilters,page:currentPage}) : await api.searchMovies(currentQuery, currentPage, cfg.get('api.search.perPage') || 24, currentSubjectType);
     const pager = (data && data.data && data.data.pager) || {};
     const items = (data && data.data && data.data.items) || [];
     totalPages = pager.totalCount ? Math.ceil(pager.totalCount / (cfg.get('api.search.perPage') || 24)) : 1;
@@ -158,6 +160,20 @@ async function loadSearchResults() {
     if (loadingContainer) loadingContainer.style.display = 'none';
     if (resultsContainer) resultsContainer.innerHTML = components.errorState(err.message, loadSearchResults);
   }
+}
+
+async function loadCartoons() {
+  const resultsContainer=document.getElementById('search-results');
+  const loadingContainer=document.getElementById('search-loading');
+  const queryDisplay=document.getElementById('search-query-display');
+  if(queryDisplay)queryDisplay.textContent='Cartoons & Animation';
+  if(loadingContainer)loadingContainer.style.display='block';
+  try{
+    const data=await api.getCartoons();
+    const items=data?.data?.items||[];
+    if(loadingContainer)loadingContainer.style.display='none';
+    if(resultsContainer)resultsContainer.innerHTML=items.length?'<div class="cs-carousel"><div class="cs-carousel-track">'+items.map(item=>components.movieCard(item)).join('')+'</div></div>':components.emptyState('No cartoons are available right now.');
+  }catch(err){if(loadingContainer)loadingContainer.style.display='none';if(resultsContainer)resultsContainer.innerHTML=components.errorState(err.message,loadCartoons);}
 }
 
 function escapeHtml(str) {
