@@ -17,7 +17,7 @@
   const itemsFrom = function(raw) {
     const d=unwrap(raw);
     if(Array.isArray(d))return d.map(normalizeItem);
-    return firstArray(d,['items','results','list','subjects','subjectList','movies','series','contents','records','episodes','suggestions','suggest','similar']).map(normalizeItem);
+    return firstArray(d,['items','results','list','subjects','subjectList','movies','series','contents','records','episodes','suggestions','suggest','similar','everyoneSearch','movie','tv']).map(normalizeItem);
   };
   async function call(endpoint,params={}) {
     const url=new URL(ROOT,window.location.origin);url.searchParams.set('endpoint',endpoint);
@@ -29,7 +29,7 @@
   }
   const moviebox={
     call:call,unwrap:unwrap,itemsFrom:itemsFrom,normalizeItem:normalizeItem,
-    search:(q,page=1,perPage=24,subjectType='ALL')=>call('search',{q,page,perPage,subjectType}),
+    search:(q,page=1,perPage=24,subjectType='ALL')=>call('search',{q,page,perPage,subjectType,type:subjectType==='MOVIE'?1:(subjectType==='SERIES'?2:0)}),
     home:()=>call('home'),trending:(page=1,perPage=24)=>call('trending',{page,perPage}),
     cartoons:()=>call('cartoons'),filter:(options={})=>call('filter',options),
     detail:(subject_id)=>call('detail',{subject_id}),seasons:(subject_id)=>call('seasons',{subject_id}),
