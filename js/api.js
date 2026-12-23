@@ -148,15 +148,50 @@ function getHotMoviesSeries() { return getHomepage().then(r=>({status:true,data:
 function getTrending(page,perPage) { return window.CineMind.moviebox.trending((page||0)+1,perPage||24).then(raw=>({status:true,data:{...mbData(raw),subjectList:mbItems(raw)}})); }
 function getDetails(subjectId) {
   if (!subjectId) return Promise.reject(new Error('subjectId is required'));
-  // Use the same ShowBox H5 detail service as the deployed /api/catalog
-  // adapter. The PakiDev detail route is a separate catalogue source and
-  // can stall/fail independently of the ShowBox IDs used by this page.
-  return request('item-details', { subjectId }).then(raw => {
+
+  // Keep the details page on PakiDev, consistently with the rest of the
+  // MovieBox catalogue. Fetch the title and season index together so neither
+  // request waits for the other.
+  return Promise.all([
+    window.CineMind.moviebox.detail(subjectId),
+    window.CineMind.moviebox.seasons(subjectId).catch(() => null)
+  ]).then(async ([raw, seasonsRaw]) => {
     const d = mbData(raw);
     const rawSubject = d.subject || d.item || d.movie || d.series || d;
     const subject = window.CineMind.moviebox.normalizeItem(rawSubject);
-    const seasons = Array.isArray(d.seasons) ? d.seasons
-      : (Array.isArray(d.resource?.seasons) ? d.resource.seasons : []);
+    const seasonData = seasonsRaw ? mbData(seasonsRaw) : d;
+    let seasons = Array.isArray(seasonData.seasons)
+      ? seasonData.seasons
+      : (Array.isArray(seasonData.items) ? seasonData.items
+        : (Array.isArray(seasonData.list) ? seasonData.list : []));
+
+    // Load episode lists concurrently, and preserve season data if one
+    // particular episode request is unavailable.
+    if (seasons.length) {
+      seasons = await Promise.all(seasons.map(async (season, index) => {
+        const number = Number(
+          season.season_number ?? season.season ?? season.number ??
+          season.se ?? (index + 1)
+        );
+        const embedded = Array.isArray(season.episodes) ||
+          Array.isArray(season.episodeList) || Array.isArray(season.items);
+        if (embedded) return season;
+        try {
+          const episodeRaw = await window.CineMind.moviebox.episodes(subjectId, number);
+          const episodeData = mbData(episodeRaw);
+          const episodes = mbItems(episodeRaw);
+          return {
+            ...season,
+            season: number,
+            episodes: episodes.length ? episodes
+              : (Array.isArray(episodeData.episodes) ? episodeData.episodes : [])
+          };
+        } catch (_) {
+          return { ...season, season: number };
+        }
+      }));
+    }
+
     return { status: true, data: { ...d, subject, seasons } };
   });
 }
