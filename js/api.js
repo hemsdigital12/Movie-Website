@@ -122,65 +122,38 @@ function prefetchTitle(subjectId) {
   request('recommendations', { subjectId, page: cfgRec.page || 1, perPage: cfgRec.perPage || 24 }).catch(() => {});
 }
 
-function getHomepage() { return request('homepage'); }
-
-function searchMovies(query, page, perPage, subjectType) {
-  const cfgSearch = cfg && cfg.get('api.search') || {};
-  return request('search', {
-    query: query || '',
-    subjectType: subjectType || cfgSearch.subjectType || 'ALL',
-    page: page || cfgSearch.page || 1,
-    perPage: perPage || cfgSearch.perPage || 24
+function mbData(raw) { return window.CineMind.moviebox.unwrap(raw) || {}; }
+function mbItems(raw) { return window.CineMind.moviebox.itemsFrom(raw); }
+function getHomepage() {
+  return window.CineMind.moviebox.home().then(raw => {
+    const d=mbData(raw), items=mbItems(raw);
+    const banners=Array.isArray(d.banners)?d.banners:(Array.isArray(d.banner)?d.banner:[]);
+    const sections=Array.isArray(d.sections)?d.sections:(Array.isArray(d.categories)?d.categories:[]);
+    const movie=items.filter(x=>Number(x.subjectType)===1), series=items.filter(x=>Number(x.subjectType)===2);
+    return {status:true,data:{...d,banner:{items:banners.map(x=>window.CineMind.moviebox.normalizeItem(x))},hotMoviesSeries:{movie:movie,series:series},trending:{subjectList:items},homeList:sections.map(s=>({...s,subjects:mbItems(s)}))}};
   });
 }
-
-function getSearchSuggestions(query, perPage) {
-  const cfgSugg = cfg && cfg.get('api.searchSuggestions') || {};
-  return request('search-suggestion', {
-    query: query || '',
-    per_page: perPage || cfgSugg.perPage || 10
+function searchMovies(query,page,perPage,subjectType) {
+  return window.CineMind.moviebox.search(query||'',page||1,perPage||24,subjectType||'ALL').then(raw=>{
+    const d=mbData(raw),items=mbItems(raw),total=Number(d.total??d.total_count??d.totalResults??d.count??items.length);
+    return {status:true,data:{...d,items:items,subjectList:items,pager:{...(d.pager||{}),totalCount:total,totalPages:Number(d.totalPages||Math.ceil(total/(perPage||24)))}}};
   });
 }
-
-function getPopularSearches() { return request('popular-searches'); }
-function getHotMoviesSeries() { return request('hot-movies-series'); }
-
-function getTrending(page, perPage) {
-  const cfgTrend = cfg && cfg.get('api.trending') || {};
-  return request('trending', {
-    page: page != null ? page : cfgTrend.page ?? 0,
-    perPage: perPage || cfgTrend.perPage || 18
-  });
-}
-
+function getSearchSuggestions(query,perPage) { return window.CineMind.moviebox.suggest(query||'').then(raw=>({status:true,data:{suggestions:mbItems(raw)}})); }
+function getPopularSearches() { return Promise.resolve({status:true,data:{everyoneSearch:[]}}); }
+function getHotMoviesSeries() { return getHomepage().then(r=>r.data.hotMoviesSeries); }
+function getTrending(page,perPage) { return window.CineMind.moviebox.trending((page||0)+1,perPage||24).then(raw=>({status:true,data:{...mbData(raw),subjectList:mbItems(raw)}})); }
 function getDetails(subjectId) {
-  if (!subjectId) throw new Error('subjectId is required');
-  return request('item-details', { subjectId });
-}
-
-function getDetailsFresh(subjectId) {
-  if (!subjectId) throw new Error('subjectId is required');
-  return request('item-details', { subjectId });
-}
-
-function getRecommendations(subjectId, page, perPage) {
-  const cfgRec = cfg && cfg.get('api.recommendations') || {};
-  if (!subjectId) throw new Error('subjectId is required');
-  return request('recommendations', {
-    subjectId,
-    page: page || cfgRec.page || 1,
-    perPage: perPage || cfgRec.perPage || 24
+  if(!subjectId)throw new Error('subjectId is required');
+  return Promise.all([window.CineMind.moviebox.detail(subjectId),window.CineMind.moviebox.seasons(subjectId).catch(()=>null)]).then(([raw,seasonsRaw])=>{
+    const d=mbData(raw),subject=window.CineMind.moviebox.normalizeItem(d.subject||d.item||d.movie||d.series||d);
+    const sd=seasonsRaw?mbData(seasonsRaw):d;
+    const seasons=Array.isArray(sd.seasons)?sd.seasons:(Array.isArray(sd.items)?sd.items:(Array.isArray(sd.list)?sd.list:[]));
+    return {status:true,data:{...d,subject:subject,seasons:seasons}};
   });
 }
-
-function getMedia(subjectId, detailPath, season, episode) {
-  if (!subjectId) throw new Error('subjectId is required');
-  if (!detailPath) throw new Error('detailPath is required');
-  const params = { subjectId, detailPath };
-  if (season !== undefined && season !== null && season !== '') params.season = season;
-  if (episode !== undefined && episode !== null && episode !== '') params.episode = episode;
-  return request('media', params, { fresh: true });
-}
+function getDetailsFresh(subjectId) { return getDetails(subjectId); }
+function getRecommendations(subjectId,page,perPage) { return window.CineMind.moviebox.similar(subjectId).then(raw=>({status:true,data:{...mbData(raw),items:mbItems(raw)}})); }
 
 function buildMediaUrl(subjectId, detailPath, season, episode) {
   return buildUrl('media', {
