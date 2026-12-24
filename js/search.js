@@ -130,7 +130,7 @@ async function loadSearchResults() {
     const data = hasFilters ? await api.filterMovies({...currentFilters,page:currentPage}) : await api.searchMovies(currentQuery, currentPage, cfg.get('api.search.perPage') || 24, currentSubjectType);
     const pager = (data && data.data && data.data.pager) || {};
     const items = (data && data.data && data.data.items) || [];
-    totalPages = pager.totalCount ? Math.ceil(pager.totalCount / (cfg.get('api.search.perPage') || 24)) : 1;
+    totalPages = pager.totalPages || (pager.totalCount ? Math.ceil(pager.totalCount / (cfg.get('api.search.perPage') || 24)) : 1);
 
     if (queryDisplay && currentQuery) {
       const count = pager.totalCount || items.length;

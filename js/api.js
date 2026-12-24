@@ -18,7 +18,7 @@ function getHomepage() {
 function searchMovies(query,page,perPage,subjectType) {
   return window.CineMind.moviebox.search(query||'',page||1,perPage||24,subjectType||'ALL').then(raw=>{
     const d=mbData(raw),items=mbItems(raw),total=Number(d.total??d.total_count??d.totalResults??d.count??items.length);
-    return {status:true,data:{...d,items:items,subjectList:items,pager:{...(d.pager||{}),totalCount:total,totalPages:Number(d.totalPages||Math.ceil(total/(perPage||24)))}}};
+    return {status:true,data:{...d,items:items,subjectList:items,pager:{...(d.pager||{}),totalCount:total,totalPages:Number(d.totalPages||Math.ceil(total/(d.perPage||perPage||24)))}}};
   });
 }
 function getCartoons() { return window.CineMind.moviebox.cartoons().then(raw=>({status:true,data:{items:mbItems(raw),subjectList:mbItems(raw)}})); }
