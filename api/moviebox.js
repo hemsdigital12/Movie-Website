@@ -63,7 +63,7 @@ export default async function handler(request) {
   const query = params.toString();
   try {
     const response = await fetch(`${BASE}${endpoint.path}${query ? `?${query}` : ''}`, {
-      headers: { 'x-api-key': key, Accept: 'application/json' },
+      headers: { 'x-api-key': key, Accept: 'application/json', ...(name === 'stream' ? { 'x-vip-restrict': '0' } : {}) },
       signal: AbortSignal.timeout(14000) // the browser gives up at 15 seconds
     });
     if (response.status === 429) return fail('The movie service is busy. Please try again in a minute.', 429);
