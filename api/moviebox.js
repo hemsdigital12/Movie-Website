@@ -38,6 +38,24 @@ function json(data, status = 200, ttl = 0) {
 
 const fail = (error, status) => json({ ok: false, error }, status);
 
+// Drop stream sources above the provider's playConfig.maxResolution.
+function applyPlaybackLimit(data) {
+  let d = data;
+  let max = 0;
+  for (let i = 0; i < 4 && d && typeof d === 'object'; i++) {
+    max = Number(d.playConfig?.maxResolution || d.stream?.playConfig?.maxResolution || max);
+    if (max && Array.isArray(d.streams)) {
+      const allowed = d.streams.filter(s => {
+        const found = String(s?.resolution || s?.resolutions || s?.quality || '').match(/\d+/);
+        return !found || Number(found[0]) <= max;
+      });
+      if (allowed.length) d.streams = allowed;
+      return;
+    }
+    d = d.data;
+  }
+}
+
 export default async function handler(request) {
   if (request.method !== 'GET') return fail('Method not allowed.', 405);
 
@@ -72,6 +90,7 @@ export default async function handler(request) {
 
     const data = await response.json().catch(() => null);
     if (!data || data.ok === false) return fail('The movie service returned an invalid response.', 502);
+    if (name === 'stream') applyPlaybackLimit(data);
     return json(data, 200, endpoint.ttl);
   } catch (error) {
     if (error?.name === 'TimeoutError') return fail('The movie service timed out.', 504);
