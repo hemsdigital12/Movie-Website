@@ -17,7 +17,7 @@
   const itemsFrom = function(raw) {
     const d=unwrap(raw);
     if(Array.isArray(d))return d.map(normalizeItem);
-    return firstArray(d,['items','results','list','subjects','subjectList','movies','series','contents','records','episodes','suggestions','suggest','similar','everyoneSearch','movie','tv']).map(normalizeItem).filter(x=>![5,6].includes(Number(x&&x.subjectType))); // no music or education clips
+    return firstArray(d,['items','results','list','subjects','subjectList','movies','series','contents','records','episodes','suggestions','suggest','similar','everyoneSearch','movie','tv']).map(normalizeItem).filter(x=>![4,5,6,9].includes(Number(x&&x.subjectType))); // no music, education, sports or unlabelled clips
   };
   async function call(endpoint,params={}) {
     const url=new URL(ROOT,window.location.origin);url.searchParams.set('endpoint',endpoint);
