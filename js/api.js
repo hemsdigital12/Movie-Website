@@ -58,8 +58,28 @@ function getDetails(subjectId) {
 function getDetailsFresh(subjectId) { return getDetails(subjectId); }
 function getRecommendations(subjectId,page,perPage) { return window.CineMind.moviebox.similar(subjectId).then(raw=>({status:true,data:{...mbData(raw),items:mbItems(raw)}})); }
 
-function getMedia() {
-  return Promise.reject(new Error("Playback and downloads aren't available yet."));
+async function getMedia(subjectId, detailPath, season, episode, language) {
+  if (!subjectId) throw new Error('A MovieBox subject ID is required for playback.');
+  const mb = window.CineMind.moviebox;
+  const requests = await Promise.allSettled([
+    mb.stream(subjectId, season, episode, language),
+    mb.download(subjectId, season, episode, language),
+    mb.subtitles(subjectId)
+  ]);
+  const value = (index) => requests[index].status === 'fulfilled' ? mb.unwrap(requests[index].value) : null;
+  const stream = value(0);
+  const downloads = value(1);
+  const subtitles = value(2);
+  if (!stream) {
+    const reason = requests[0].status === 'rejected' ? requests[0].reason : null;
+    throw new Error(reason?.message || 'MovieBox did not return a playable stream for this title or episode.');
+  }
+  return {
+    stream: stream,
+    streams: stream?.streams || stream?.stream || stream?.urls || stream?.data?.streams || stream?.data?.stream || [],
+    downloads: downloads?.downloads || downloads?.download || downloads?.urls || downloads?.data?.downloads || downloads?.data?.download || downloads || [],
+    subtitles: subtitles?.subtitles || subtitles?.tracks || subtitles?.captions || subtitles?.data?.subtitles || subtitles?.data?.tracks || subtitles || []
+  };
 }
 
 window.CineMind = window.CineMind || {};
