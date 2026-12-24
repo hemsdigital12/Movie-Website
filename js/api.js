@@ -47,7 +47,10 @@ function getDetails(subjectId) {
       : (Array.isArray(resource.seasons) ? resource.seasons
         : (Array.isArray(subject.seasons) ? subject.seasons : []));
 
-    return { status: true, data: { ...d, subject, seasons } };
+    // The page groups credits by number: 1 cast, 2 director, 3 writer.
+    if (Array.isArray(subject.stars)) subject.stars = subject.stars.map(s => ({ ...s, staffType: s.role === 'Director' ? 2 : s.role === 'Writer' ? 3 : 1 }));
+
+    return { status: true, data: { ...d, subject, seasons, stars: subject.stars || d.stars } };
   });
 }
 function getDetailsFresh(subjectId) { return getDetails(subjectId); }
