@@ -21,3 +21,11 @@ Then open http://localhost:8080.
 | `/api/proxy` | `js/utils.js`, `config.json` |
 
 Keep API keys in server environment variables, never in frontend files.
+
+## License
+
+MIT License - feel free to use this project for your own streaming website.
+
+## Credits
+
+- **Developed by**: [Godszeal](https://github.com/Godszeal)
