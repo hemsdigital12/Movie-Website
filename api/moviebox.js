@@ -18,7 +18,11 @@ const ENDPOINTS = {
   detail:   { path: '/detail',   action: 'detail',   params: ['subject_id'], required: ['subject_id'], ttl: 3600 },
   seasons:  { path: '/seasons',  action: 'seasons',  params: ['subject_id'], required: ['subject_id'], ttl: 3600 },
   episodes: { path: '/episodes', action: 'episodes', params: ['subject_id', 'season'], required: ['subject_id'], ttl: 3600 },
-  similar:  { path: '/similar',  action: 'similar',  params: ['subject_id'], required: ['subject_id'], ttl: 3600 }
+  similar:   { path: '/similar',   action: 'similar',   params: ['subject_id'], required: ['subject_id'], ttl: 3600 },
+  stream:    { path: '/stream',    action: 'stream',    params: ['subject_id', 'season', 'episode', 'language'], required: ['subject_id'], ttl: 90 },
+  download:  { path: '/download',  action: 'download',  params: ['subject_id', 'season', 'episode', 'language', 'resolution'], required: ['subject_id'], ttl: 300 },
+  dubs:      { path: '/dubs',      action: 'dubs',      params: ['subject_id'], required: ['subject_id'], ttl: 3600 },
+  subtitles: { path: '/subtitles', action: 'subtitles', params: ['subject_id'], required: ['subject_id'], ttl: 3600 }
 };
 
 function json(data, status = 200, ttl = 0) {
