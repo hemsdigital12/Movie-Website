@@ -43,8 +43,9 @@
     cartoons:()=>call('cartoons'),filter:(options={})=>call('filter',options),
     detail:(subject_id)=>call('detail',{subject_id}),seasons:(subject_id)=>call('seasons',{subject_id}),
     episodes:(subject_id,season=1)=>call('episodes',{subject_id,season}),
-    similar:(subject_id)=>call('similar',{subject_id}),dubs:(subject_id)=>call('dubs',{subject_id}),
-    subtitles:(subject_id)=>call('subtitles',{subject_id}),suggest:(q)=>call('suggest',{q})
+    similar:(subject_id)=>call('similar',{subject_id}),suggest:(q)=>call('suggest',{q}),
+    // Playback extras are not connected.
+    dubs:()=>Promise.reject(new Error('Not available.')),subtitles:()=>Promise.reject(new Error('Not available.'))
   };
   window.CineMind=window.CineMind||{};window.CineMind.moviebox=moviebox;
 })();
