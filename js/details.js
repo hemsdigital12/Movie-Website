@@ -12,7 +12,14 @@ var isSeries = false;
 var mediaRequestId = 0;
 
 async function initDetails() {
-  await cfg.loadConfig();
+  // Config controls branding/SEO, not whether the title API can be queried.
+  // Never let a slow config fetch keep the whole details page on its skeleton.
+  if (cfg && cfg.loadConfig) {
+    Promise.race([
+      cfg.loadConfig(),
+      new Promise(resolve => setTimeout(resolve, 3500))
+    ]).catch(error => console.warn('Config load skipped on details page:', error));
+  }
   const params = new URLSearchParams(window.location.search);
   currentSubjectId = params.get('id');
 
