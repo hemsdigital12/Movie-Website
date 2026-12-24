@@ -11,6 +11,8 @@ function getHomepage() {
     const items=homeItems.length?homeItems:trendingItems;
     const banners=Array.isArray(d.banners)?d.banners:(Array.isArray(d.banner)?d.banner:(Array.isArray(d.banner?.items)?d.banner.items:[]));
     const sections=Array.isArray(d.sections)?d.sections:(Array.isArray(d.categories)?d.categories:(Array.isArray(d.items)?d.items:[]));
+    // The API's banner section arrives empty, so feature five popular movies instead.
+    if(!banners.length){const popular=sections.find(s=>s.title==='Popular Movie');if(popular)banners.push(...mbItems(popular).filter(x=>x.cover).slice(0,5));}
     const movie=items.filter(x=>Number(x.subjectType)===1),series=items.filter(x=>Number(x.subjectType)===2);
     return {status:true,data:{...d,banner:{items:banners.map(x=>window.CineMind.moviebox.normalizeItem(x))},hotMoviesSeries:{movie:movie,series:series},trending:{subjectList:trendingItems.length?trendingItems:items},homeList:sections.map(s=>({...s,subjects:mbItems(s)}))}};
   });
