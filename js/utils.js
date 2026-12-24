@@ -253,7 +253,19 @@ function getStreamSources(url) {
   const info = mediaUrlInfo(url);
   const upstreamUrl = info?.url || unwrapProxyTarget(url);
   if (!upstreamUrl) return [];
-  return [...new Set([proxyUrl(upstreamUrl), upstreamUrl].filter(Boolean))];
+  try {
+    // MovieBox may already return a signed URL through its own Cloudflare
+    // Worker proxy. Use that provider URL directly first; wrapping it in our
+    // generic proxy can break byte-range video requests on some deployments.
+    const host = new URL(upstreamUrl).hostname.toLowerCase();
+    const providerProxy = /(^|\\.)workers\\.dev$/.test(host) || /(^|\\.)workers\\.dev\\./.test(host);
+    const candidates = providerProxy
+      ? [upstreamUrl, proxyUrl(upstreamUrl)]
+      : [proxyUrl(upstreamUrl), upstreamUrl];
+    return [...new Set(candidates.filter(Boolean))];
+  } catch {
+    return [upstreamUrl];
+  }
 }
 
 function getStreamCandidates(mediaData) {
