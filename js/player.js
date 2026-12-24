@@ -10,6 +10,7 @@ var currentDetailPath = null;
 var currentSeason = 0;
 var currentEpisode = 0;
 var currentAudioLanguage = '';
+var currentAudioSubjectId = '';
 var isSeries = false;
 var currentSeasons = [];
 var offlineRecord = null;
@@ -25,6 +26,7 @@ async function initPlayer() {
   currentSeason = parseInt(params.get('season') || '0', 10);
   currentEpisode = parseInt(params.get('episode') || '0', 10);
   currentAudioLanguage = params.get('language') || '';
+  currentAudioSubjectId = params.get('audioSubjectId') || '';
 
   const loadingEl = document.getElementById('watch-loading');
   const errorEl = document.getElementById('watch-error');
@@ -159,7 +161,7 @@ async function loadMedia() {
 
   try {
     if (offlineRecord) { setupPlayer(null); return; }
-    const mediaData = await api.getMedia(currentSubjectId, currentDetailPath, currentSeason, currentEpisode, currentAudioLanguage);
+    const mediaData = await api.getMedia(currentAudioSubjectId || currentSubjectId, currentDetailPath, currentSeason, currentEpisode, currentAudioLanguage);
     currentMedia = mediaData;
     setupPlayer(mediaData);
   } catch (err) {
