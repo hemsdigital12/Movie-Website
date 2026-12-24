@@ -78,7 +78,13 @@ async function getMedia(subjectId, detailPath, season, episode, language) {
     stream: stream,
     streams: stream?.streams || stream?.stream || stream?.urls || stream?.data?.streams || stream?.data?.stream || [],
     downloads: downloads?.downloads || downloads?.download || downloads?.urls || downloads?.data?.downloads || downloads?.data?.download || downloads || [],
-    subtitles: subtitles?.subtitles || subtitles?.tracks || subtitles?.captions || subtitles?.data?.subtitles || subtitles?.data?.tracks || subtitles || []
+    subtitles: (() => {
+      const raw = subtitles?.subtitles || subtitles?.subtitleList || subtitles?.tracks || subtitles?.captions || subtitles?.data?.subtitles || subtitles?.data?.tracks || subtitles || [];
+      const list = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+      return list.map((track, index) => typeof track === 'string'
+        ? { url: track, language: 'und', label: 'Subtitle ' + (index + 1) }
+        : track);
+    })()
   };
 }
 
