@@ -182,7 +182,16 @@ function setupPlayer(mediaData) {
   const downloadVariants = offline ? [] : (utils.getDownloadVariants ? utils.getDownloadVariants(mediaData) : []);
   const requestedQuality = new URLSearchParams(window.location.search).get('quality');
   const qualityMatches = variant => requestedQuality && String(variant.quality || variant.resolution).toLowerCase().replace(/p$/, '') === String(requestedQuality).toLowerCase().replace(/p$/, '');
-  let selectedStream = streamVariants.find(qualityMatches) || streamVariants[0] || null;
+  const maxResolution = Number(mediaData?.stream?.playConfig?.maxResolution || mediaData?.playConfig?.maxResolution || 0);
+  const withinPlaybackLimit = variant => {
+    const resolution = Number(String(variant.resolution || variant.quality || '').match(/\\d+/)?.[0] || 0);
+    return !maxResolution || !resolution || resolution <= maxResolution;
+  };
+  // Respect the provider's playback cap instead of automatically choosing a larger source.
+  let selectedStream = streamVariants.find(qualityMatches)
+    || streamVariants.find(withinPlaybackLimit)
+    || streamVariants[streamVariants.length - 1]
+    || null;
   let streamCandidates = offline ? ['/offline-media/' + encodeURIComponent(offline.id)] : selectedStream && utils.getStreamSources ? utils.getStreamSources(selectedStream.rawUrl) : (utils.getStreamCandidates ? utils.getStreamCandidates(mediaData) : [utils.getStreamUrl(mediaData)].filter(Boolean));
   let streamIndex = 0;
   const subtitles = offline
