@@ -22,10 +22,19 @@
   async function call(endpoint,params={}) {
     const url=new URL(ROOT,window.location.origin);url.searchParams.set('endpoint',endpoint);
     Object.entries(params).forEach(([k,v])=>{if(v!==undefined&&v!==null&&v!=='')url.searchParams.set(k,String(v));});
-    const response=await fetch(url.toString(),{headers:{Accept:'application/json'}});
-    const data=await response.json().catch(()=>({}));
-    if(!response.ok||data.ok===false||data.status===false)throw new Error(data.error||data.message||('MovieBox request failed ('+response.status+')'));
-    return data;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response=await fetch(url.toString(),{headers:{Accept:'application/json'},signal:controller.signal});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok||data.ok===false||data.status===false)throw new Error(data.error||data.message||('MovieBox request failed ('+response.status+')'));
+      return data;
+    } catch (error) {
+      if (error && error.name === 'AbortError') throw new Error('Movie details request timed out. Please try again.');
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
   }
   const moviebox={
     call:call,unwrap:unwrap,itemsFrom:itemsFrom,normalizeItem:normalizeItem,
