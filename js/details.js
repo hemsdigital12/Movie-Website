@@ -281,7 +281,7 @@ async function loadMediaAvailability(subject, title) {
   const dubData = window.CineMind.moviebox.unwrap(dubResult.data || {}) || {};
   const dubList = Array.isArray(dubData) ? dubData : (dubData.dubs || dubData.audioTracks || dubData.languages || dubData.items || dubData.list || dubData.subjectList || []);
   const dubOptions = dubList.map(item => {
-    const language = typeof item === 'string' ? item : (item.language || item.lang || item.name || item.label || item.dubName || item.dub_name || item.audioName || item.languageName || item.language_name);
+    const language = typeof item === 'string' ? item : (item.language || item.lang || item.lan || item.lanName || item.name || item.label || item.dubName || item.dub_name || item.audioName || item.languageName || item.language_name);
     const subject = typeof item === 'object' ? (item.subjectId || item.subject_id || item.subjectID || item.id) : null;
     return language ? { language:String(language), subjectId:subject ? String(subject) : '' } : null;
   }).filter(Boolean);
