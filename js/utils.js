@@ -208,7 +208,7 @@ function unwrapMediaCollection(mediaData, kind) {
 function getMediaVariants(mediaData, kind = 'stream') {
   const data = unwrapMediaCollection(mediaData, kind);
   const keys = kind === 'stream'
-    ? ['streams', 'stream', 'streamUrl', 'stream_url', 'videoUrl', 'video_url', 'url']
+    ? ['streams', 'stream', 'mp4', 'mp4Url', 'mp4_url', 'playUrl', 'play_url', 'streamUrl', 'stream_url', 'videoUrl', 'video_url', 'url']
     : ['downloads', 'download', 'downloadUrl', 'download_url'];
   // The API often returns the list itself (data.streams = [...]); only look
   // for a named field when we were handed a wrapper object.
@@ -217,7 +217,7 @@ function getMediaVariants(mediaData, kind = 'stream') {
   const entries = Array.isArray(collection) ? collection : [collection];
   const variants = entries.map((item, index) => {
     const rawUrl = typeof item === 'string' ? item : resolveField(item, kind === 'stream'
-      ? ['url', 'href', 'src', 'streamUrl', 'stream_url', 'videoUrl', 'video_url']
+      ? ['url', 'href', 'src', 'mp4', 'mp4Url', 'mp4_url', 'playUrl', 'play_url', 'streamUrl', 'stream_url', 'videoUrl', 'video_url']
       : ['downloadUrl', 'download_url', 'url', 'href', 'src', 'streamUrl']);
     if (!rawUrl) return null;
     const resolution = typeof item === 'object' ? resolveField(item, ['resolution', 'resolutions', 'quality', 'definition']) : null;
