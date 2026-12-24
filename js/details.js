@@ -258,7 +258,7 @@ async function loadMediaAvailability(subject, title) {
     const list = Array.isArray(d) ? d : (d.subtitles || d.subtitle || d.tracks || d.items || d.list || d.data || []);
     return (Array.isArray(list) ? list : [list]).filter(Boolean).map((track, index) => {
       const url = typeof track === 'string' ? track : (track.url || track.download_url || track.downloadUrl || track.src || track.file);
-      if (!url || !/^https?:\\/\\//i.test(String(url))) return null;
+      if (!url || !/^https?:\/\//i.test(String(url))) return null;
       const language = track.language || track.lang || track.srclang || track.lan || ('Track ' + (index + 1));
       return { url:String(url), language:String(language), label:String(track.label || track.language_name || track.lanName || language), format:String(track.format || 'srt') };
     }).filter(Boolean);
