@@ -10,6 +10,7 @@ var currentSeason = 1;
 var currentEpisode = 1;
 var isSeries = false;
 var mediaRequestId = 0;
+var currentAudioLanguage = '';
 
 async function initDetails() {
   // Config controls branding/SEO, not whether the title API can be queried.
@@ -222,7 +223,7 @@ async function chooseMediaQuality(subjectId, detailPath, season, episode, title,
   await setActionBusy(button, true);
   components.toast('Checking available qualities…', 'info', 1800);
   try {
-    const media = await api.getMedia(subjectId, detailPath, season, episode);
+    const media = await api.getMedia(subjectId, detailPath, season, episode, currentAudioLanguage);
     lastMedia = media;
     const variants = mode === 'stream'
       ? (utils.getMediaVariants ? utils.getMediaVariants(media, 'stream') : [])
@@ -243,6 +244,7 @@ async function streamEpisode(subjectId, detailPath, season, episode, title, butt
   if (!selected) return;
   const query = new URLSearchParams({ id: String(subjectId || ''), detailPath: String(detailPath || ''), quality: String(selected.quality || selected.resolution || '') });
   if (season && episode) { query.set('season', String(season)); query.set('episode', String(episode)); }
+  if (currentAudioLanguage) query.set('language', currentAudioLanguage);
   window.location.href = `watch.html?${query.toString()}`;
 }
 
@@ -274,15 +276,32 @@ async function loadMediaAvailability(subject, title) {
   let subtitleTracks = utils.getSubtitleTracks ? utils.getSubtitleTracks(media) : [];
   if (!subtitleTracks.length && subtitleResult.data) subtitleTracks = toTracks(subtitleResult.data);
   if (!subtitleTracks.length && dubResult.data) subtitleTracks = toTracks(dubResult.data);
+  const dubData = window.CineMind.moviebox.unwrap(dubResult.data || {}) || {};
+  const dubList = Array.isArray(dubData) ? dubData : (dubData.dubs || dubData.audioTracks || dubData.languages || dubData.items || dubData.list || dubData.subjectList || []);
+  const dubOptions = dubList.map(item => {
+    const language = typeof item === 'string' ? item : (item.language || item.lang || item.name || item.label || item.dubName || item.audioName);
+    const subject = typeof item === 'object' ? (item.subjectId || item.subject_id || item.subjectID || item.id) : null;
+    return language ? { language:String(language), subjectId:subject ? String(subject) : '' } : null;
+  }).filter(Boolean);
+  if (!dubOptions.some(item => !item.language)) dubOptions.unshift({language:'Original audio',subjectId:''});
   panel.innerHTML = `
-    <div class="cs-section-heading"><h3>Media &amp; Subtitles</h3><span>${isSeries ? `Season ${season} · Episode ${episode}` : 'Movie'}</span></div>
+    <div class="cs-section-heading"><h3>Media, Audio &amp; Subtitles</h3><span>${isSeries ? `Season ${season} · Episode ${episode}` : 'Movie'}</span></div>
     <div class="cs-media-availability">
-      ${downloadVariants.length ? `<button type="button" id="media-download-btn" class="cs-btn cs-btn-primary cs-media-download"><i class="fas fa-file-arrow-down"></i> Save File to Phone <small>(${downloadVariants.length})</small></button>` : '<span class="cs-media-unavailable">Download availability is not provided by the catalogue API.</span>'}
+      <div class="cs-audio-language">
+        <label for="moviebox-audio-language"><i class="fas fa-language"></i> Audio language</label>
+        <select id="moviebox-audio-language" class="cs-select" ${dubOptions.length ? '' : 'disabled'}>
+          ${dubOptions.length ? dubOptions.map(item => `<option value="${escapeHtml(item.language === 'Original audio' ? '' : item.language)}" ${currentAudioLanguage === item.language ? 'selected' : ''}>${escapeHtml(item.language)}</option>`).join('') : '<option value="">Original audio</option>'}
+        </select>
+        <small>Choose an available dub before pressing Play.</small>
+      </div>
+      ${downloadVariants.length ? `<button type="button" id="media-download-btn" class="cs-btn cs-btn-primary cs-media-download"><i class="fas fa-file-arrow-down"></i> Save File to Phone <small>(${downloadVariants.length})</small></button>` : '<span class="cs-media-unavailable">No download links were returned for this title or episode.</span>'}
       <div class="cs-subtitle-list"><strong><i class="fas fa-closed-captioning"></i> Subtitles</strong>
         ${subtitleTracks.length ? subtitleTracks.map(track => { const subtitleUrl = utils.withSubtitleFilename ? utils.withSubtitleFilename(track.url, title, season, episode, track.label || track.language, track.format) : track.url; return `<a class="cs-subtitle-chip" href="${escapeHtml(subtitleUrl)}" download title="Download ${escapeHtml(track.label)} subtitle"><span>${escapeHtml(track.label)}</span><small>${escapeHtml(track.language)}</small><i class="fas fa-download"></i></a>`; }).join('') : '<span class="cs-media-unavailable">No subtitle links were returned for this title.</span>'}
       </div>
-      ${dubResult.data ? '<p class="cs-media-unavailable">Audio-language metadata loaded from MovieBox.</p>' : ''}
     </div>`;
+  panel.querySelector('#moviebox-audio-language')?.addEventListener('change', event => {
+    currentAudioLanguage = event.target.value || '';
+  });
   panel.querySelector('#media-download-btn')?.addEventListener('click', event => downloadFileToPhone(currentSubjectId, currentDetailPath, season, episode, event.currentTarget));
 }
 
@@ -356,7 +375,7 @@ async function loadEpisodeSubtitles(subject, title, row, season, episode, detail
   panel.hidden = false;
   panel.innerHTML = '<span class="cs-spinner cs-spinner-sm"></span><span>Loading subtitle languages…</span>';
   try {
-    const media = await api.getMedia(currentSubjectId, detailPath || currentDetailPath, season, episode);
+    const media = await api.getMedia(currentSubjectId, detailPath || currentDetailPath, season, episode, currentAudioLanguage);
     const tracks = utils.getSubtitleTracks ? utils.getSubtitleTracks(media) : [];
     if (!tracks.length) {
       panel.innerHTML = '<span class="cs-media-unavailable">No subtitles are available for this episode.</span>';
