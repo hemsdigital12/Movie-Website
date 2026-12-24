@@ -11,6 +11,7 @@ var currentEpisode = 1;
 var isSeries = false;
 var mediaRequestId = 0;
 var currentAudioLanguage = '';
+var currentAudioSubjectId = '';
 
 async function initDetails() {
   // Config controls branding/SEO, not whether the title API can be queried.
@@ -223,7 +224,7 @@ async function chooseMediaQuality(subjectId, detailPath, season, episode, title,
   await setActionBusy(button, true);
   components.toast('Checking available qualities…', 'info', 1800);
   try {
-    const media = await api.getMedia(subjectId, detailPath, season, episode, currentAudioLanguage);
+    const media = await api.getMedia(currentAudioSubjectId || subjectId, detailPath, season, episode, currentAudioLanguage);
     lastMedia = media;
     const variants = mode === 'stream'
       ? (utils.getMediaVariants ? utils.getMediaVariants(media, 'stream') : [])
@@ -245,6 +246,7 @@ async function streamEpisode(subjectId, detailPath, season, episode, title, butt
   const query = new URLSearchParams({ id: String(subjectId || ''), detailPath: String(detailPath || ''), quality: String(selected.quality || selected.resolution || '') });
   if (season && episode) { query.set('season', String(season)); query.set('episode', String(episode)); }
   if (currentAudioLanguage) query.set('language', currentAudioLanguage);
+  if (currentAudioSubjectId) query.set('audioSubjectId', currentAudioSubjectId);
   window.location.href = `watch.html?${query.toString()}`;
 }
 
@@ -279,7 +281,7 @@ async function loadMediaAvailability(subject, title) {
   const dubData = window.CineMind.moviebox.unwrap(dubResult.data || {}) || {};
   const dubList = Array.isArray(dubData) ? dubData : (dubData.dubs || dubData.audioTracks || dubData.languages || dubData.items || dubData.list || dubData.subjectList || []);
   const dubOptions = dubList.map(item => {
-    const language = typeof item === 'string' ? item : (item.language || item.lang || item.name || item.label || item.dubName || item.audioName);
+    const language = typeof item === 'string' ? item : (item.language || item.lang || item.name || item.label || item.dubName || item.dub_name || item.audioName || item.languageName || item.language_name);
     const subject = typeof item === 'object' ? (item.subjectId || item.subject_id || item.subjectID || item.id) : null;
     return language ? { language:String(language), subjectId:subject ? String(subject) : '' } : null;
   }).filter(Boolean);
@@ -290,7 +292,7 @@ async function loadMediaAvailability(subject, title) {
       <div class="cs-audio-language">
         <label for="moviebox-audio-language"><i class="fas fa-language"></i> Audio language</label>
         <select id="moviebox-audio-language" class="cs-select" ${dubOptions.length ? '' : 'disabled'}>
-          ${dubOptions.length ? dubOptions.map(item => `<option value="${escapeHtml(item.language === 'Original audio' ? '' : item.language)}" ${currentAudioLanguage === item.language ? 'selected' : ''}>${escapeHtml(item.language)}</option>`).join('') : '<option value="">Original audio</option>'}
+          ${dubOptions.length ? dubOptions.map((item, index) => `<option value="${index}" ${currentAudioLanguage === item.language && currentAudioSubjectId === item.subjectId ? 'selected' : ''}>${escapeHtml(item.language)}</option>`).join('') : '<option value="">Original audio</option>'}
         </select>
         <small>Choose an available dub before pressing Play.</small>
       </div>
@@ -300,7 +302,9 @@ async function loadMediaAvailability(subject, title) {
       </div>
     </div>`;
   panel.querySelector('#moviebox-audio-language')?.addEventListener('change', event => {
-    currentAudioLanguage = event.target.value || '';
+    const selectedDub = dubOptions[Number(event.target.value)] || dubOptions[0];
+    currentAudioLanguage = selectedDub?.language === 'Original audio' ? '' : (selectedDub?.language || '');
+    currentAudioSubjectId = selectedDub?.subjectId || '';
   });
   panel.querySelector('#media-download-btn')?.addEventListener('click', event => downloadFileToPhone(currentSubjectId, currentDetailPath, season, episode, event.currentTarget));
 }
