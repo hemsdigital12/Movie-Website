@@ -28,9 +28,7 @@
     "glassmorphism": true
   },
   "api": {
-    "baseUrl": "https://zstlab.cyou/api",
     "proxyUrl": "/api/proxy",
-    "providerProxyUrl": "https://api.zstlab.cyou/api/proxy",
     "search": {
       "subjectType": "ALL",
       "page": 1,
