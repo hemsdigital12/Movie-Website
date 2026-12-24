@@ -259,10 +259,11 @@ function getStreamSources(url) {
     // generic proxy can break byte-range video requests on some deployments.
     const host = new URL(upstreamUrl).hostname.toLowerCase();
     const providerProxy = /(^|\\.)workers\\.dev$/.test(host) || /(^|\\.)workers\\.dev\\./.test(host);
-    const candidates = providerProxy
-      ? [upstreamUrl, proxyUrl(upstreamUrl)]
-      : [proxyUrl(upstreamUrl), upstreamUrl];
-    return [...new Set(candidates.filter(Boolean))];
+    // A MovieBox URL hosted on workers.dev is already the provider's
+    // streaming proxy. Do not send it through this site's /api/proxy route:
+    // that route is not deployed and produces a local HTTP 404.
+    if (providerProxy) return [upstreamUrl];
+    return [...new Set([proxyUrl(upstreamUrl), upstreamUrl].filter(Boolean))];
   } catch {
     return [upstreamUrl];
   }
